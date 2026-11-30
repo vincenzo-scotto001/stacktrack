@@ -34,8 +34,13 @@ The SQL migrations are kept out of this repo. Run them in your Supabase SQL edit
 1. `001_features.sql` turns on profiles, notifications and more.
 2. `002_security.sql` adds row-level security. Run it before more people sign up.
 3. `003_tournament_catalog.sql` turns on tournament search: players pick a tournament instead of typing it.
+4. `004_tournament_outcome.sql` adds Still playing / Busted / Cashed, so tournaments without a result don't count as losses.
 
-If you keep them in a `supabase/` folder here, it's git-ignored.
+On an empty database, `stacktrack_schema.sql` is all of them in one file. If you keep them in a `supabase/` folder here, it's git-ignored.
+
+### Results
+
+Every tournament is **Still playing**, **Busted** or **Cashed**. Totals, ROI, charts, the chip strip and the leaderboard only count busted and cashed ones. A tournament that's still being played shows "No result yet" in lists, and once its date has passed Home asks how it went, with one-tap Busted and Cashed buttons.
 
 ### Tournament catalog
 

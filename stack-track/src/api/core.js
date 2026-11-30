@@ -10,6 +10,7 @@ const DEFAULT_CAPS = {
   journeyLinks: false, // journey_tournaments.tournament_id
   catalog: false, // tournament catalog (migration 003)
   admin: false, // signed-in player can import official schedules
+  outcome: false, // tournaments.outcome: playing / busted / cashed (migration 004)
 };
 
 let caps = { ...DEFAULT_CAPS };
@@ -28,12 +29,13 @@ async function probe(query) {
 }
 
 export async function detectCapabilities() {
-  const [profiles, tournamentExtras, notifications, journeyLinks, catalog] = await Promise.all([
+  const [profiles, tournamentExtras, notifications, journeyLinks, catalog, outcome] = await Promise.all([
     probe(supabase.from('stacktrackmaster').select('username,bio,home_venue,share_results').limit(1)),
     probe(supabase.from('tournaments').select('entries,game_type,notes').limit(1)),
     probe(supabase.from('notifications').select('id').limit(1)),
     probe(supabase.from('journey_tournaments').select('tournament_id').limit(1)),
     probe(supabase.from('tournaments').select('catalog_event_id').limit(1)),
+    probe(supabase.from('tournaments').select('outcome').limit(1)),
   ]);
   let admin = false;
   if (catalog) {
@@ -44,7 +46,7 @@ export async function detectCapabilities() {
       admin = false;
     }
   }
-  caps = { profiles, tournamentExtras, notifications, journeyLinks, catalog, admin };
+  caps = { profiles, tournamentExtras, notifications, journeyLinks, catalog, admin, outcome };
   return caps;
 }
 
@@ -55,7 +57,13 @@ export async function getUid() {
   return id;
 }
 
-export class AppError extends Error {}
+/** A message for the player. `field` names the form field it belongs to, if any. */
+export class AppError extends Error {
+  constructor(message, field = null) {
+    super(message);
+    this.field = field;
+  }
+}
 
 /** Throw a readable error for a Supabase error object. */
 export function check(error, fallback = 'Something went wrong. Try again.') {

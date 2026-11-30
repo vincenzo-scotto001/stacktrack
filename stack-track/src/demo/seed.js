@@ -214,6 +214,7 @@ export function seedDatabase(now) {
         action_sold: ev.buy >= 1500 && rand() < 0.6 ? [20, 25, 40, 50][Math.floor(rand() * 4)] : 0,
         place: res.place,
         winnings: res.winnings,
+        outcome: res.winnings > 0 ? 'cashed' : 'busted',
         entries: res.entries,
         game_type: ev.game || 'NLH',
         notes: null,
@@ -225,9 +226,9 @@ export function seedDatabase(now) {
   addTournaments('u-me', 74, 420, 0.04);
   // A couple of memorable scores for the demo player.
   db.tournaments.push(
-    { id: 't-big1', user_id: 'u-me', tournament_name: 'WSOP Event #31 $1,500 NLH', date: dayStr(daysAgo(now, 140)), location: 'Horseshoe Las Vegas', buy_in: 1500, action_sold: 25, place: 14, winnings: 38420, entries: 2104, game_type: 'NLH', notes: 'Lost AK < QQ for a top-10 stack.', created_at: daysAgo(now, 140).toISOString() },
-    { id: 't-big2', user_id: 'u-me', tournament_name: 'Borgata Fall Open $600 NLH', date: dayStr(daysAgo(now, 9)), location: 'Borgata', buy_in: 600, action_sold: 0, place: 3, winnings: 21750, entries: 1240, game_type: 'NLH', notes: null, created_at: daysAgo(now, 9).toISOString() },
-    { id: 't-up1', user_id: 'u-me', tournament_name: 'Wynn Signature $1,100', date: dayStr(daysAgo(now, 1)), location: 'Wynn', buy_in: 1100, action_sold: 0, place: null, winnings: 0, entries: null, game_type: 'NLH', notes: null, created_at: daysAgo(now, 1).toISOString() },
+    { id: 't-big1', user_id: 'u-me', tournament_name: 'WSOP Event #31 $1,500 NLH', date: dayStr(daysAgo(now, 140)), location: 'Horseshoe Las Vegas', buy_in: 1500, action_sold: 25, place: 14, winnings: 38420, outcome: 'cashed', entries: 2104, game_type: 'NLH', notes: 'Lost AK < QQ for a top-10 stack.', created_at: daysAgo(now, 140).toISOString() },
+    { id: 't-big2', user_id: 'u-me', tournament_name: 'Borgata Fall Open $600 NLH', date: dayStr(daysAgo(now, 9)), location: 'Borgata', buy_in: 600, action_sold: 0, place: 3, winnings: 21750, outcome: 'cashed', entries: 1240, game_type: 'NLH', notes: null, created_at: daysAgo(now, 9).toISOString() },
+    { id: 't-up1', user_id: 'u-me', tournament_name: 'Wynn Signature $1,100', date: dayStr(daysAgo(now, 1)), location: 'Wynn', buy_in: 1100, action_sold: 0, place: null, winnings: 0, outcome: 'playing', entries: null, game_type: 'NLH', notes: null, created_at: daysAgo(now, 1).toISOString() },
   );
   addTournaments('u-maya', 40, 300, 0.05);
   addTournaments('u-dre', 22, 200);
@@ -255,7 +256,7 @@ export function seedDatabase(now) {
     .filter((t) => new Date(t.created_at) > daysAgo(now, 24))
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   recent.forEach((t, i) => {
-    const finished = t.place || t.winnings;
+    const finished = t.outcome !== 'playing';
     const created = new Date(new Date(t.created_at).getTime() + (20 + (i % 5)) * 3600 * 1000);
     db.activity_feed.push({
       id: `a-${t.id}`,

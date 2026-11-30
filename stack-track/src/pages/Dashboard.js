@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Plus, Upload, UserPlus, Trophy, Newspaper } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader';
 import Segmented from '../components/ui/Segmented';
-import ChipEdge from '../components/ui/ChipEdge';
+import ChipEdge, { ChipEdgeLegend, formLabel } from '../components/ui/ChipEdge';
 import { Skeleton, ErrorState, EmptyState } from '../components/ui/States';
 import { BankrollChart } from '../components/charts/Charts';
 import ActivityCard from '../components/feed/ActivityCard';
@@ -11,11 +11,12 @@ import TournamentRow from '../components/TournamentRow';
 import JourneyCard from '../components/JourneyCard';
 import useAsync from '../hooks/useAsync';
 import { useAuth } from '../context/AuthContext';
-import { listTournaments } from '../api/tournaments';
+import { useUI } from '../context/UIContext';
+import { listTournaments, setTournamentOutcome } from '../api/tournaments';
 import { listJourneys } from '../api/journeys';
 import { listFeed } from '../api/feed';
-import { summarize, cumulativeSeries, filterByRange, prepare, hasResult } from '../lib/stats';
-import { money, percent, formatDay, todayString, parseDay } from '../lib/format';
+import { summarize, cumulativeSeries, filterByRange, recentForm, hasResult } from '../lib/stats';
+import { money, percent, formatDay, todayString } from '../lib/format';
 
 const RANGES = [
   { id: '30d', label: '30 days' },
@@ -32,13 +33,20 @@ function greeting() {
   return 'Good evening';
 }
 
-function lastResults(tournaments, n = 20) {
-  return prepare(tournaments).slice(-n).map((t) => (t.cashed ? 'cash' : 'played'));
+/** "Not counted yet: 1 waiting for a result, 1 upcoming", or null. */
+function notCountedLabel({ waiting, upcoming }) {
+  const parts = [];
+  if (waiting) parts.push(`${waiting} waiting for a result`);
+  if (upcoming) parts.push(`${upcoming} upcoming`);
+  return parts.length ? `Not counted yet: ${parts.join(', ')}` : null;
 }
 
 export default function Dashboard() {
-  const { profile } = useAuth();
+  const { profile, caps } = useAuth();
+  const { toast } = useUI();
+  const navigate = useNavigate();
   const [range, setRange] = useState('ytd');
+  const [savingId, setSavingId] = useState(null);
   const tournaments = useAsync(() => listTournaments(), []);
   const journeys = useAsync(() => listJourneys(), []);
   const feed = useAsync(() => listFeed({ limit: 4 }).then((r) => r.items.filter((i) => !i.isMine).slice(0, 3)), []);
@@ -47,13 +55,29 @@ export default function Dashboard() {
   const inRange = useMemo(() => filterByRange(all, range), [all, range]);
   const summary = useMemo(() => summarize(inRange), [inRange]);
   const points = useMemo(() => cumulativeSeries(inRange), [inRange]);
-  const edge = useMemo(() => lastResults(all), [all]);
+  const edge = useMemo(() => recentForm(all), [all]);
+  const notCounted = notCountedLabel(summary);
 
+  // Still being played and the day has come: ask how it went, newest first.
   const pending = useMemo(() => {
-    const cutoff = parseDay(todayString());
-    cutoff.setDate(cutoff.getDate() - 2);
-    return all.filter((t) => !hasResult(t) && parseDay(t.date) >= cutoff).slice(0, 2);
+    const today = todayString();
+    return all.filter((t) => !hasResult(t) && t.date <= today).slice(0, 3);
   }, [all]);
+
+  const markBusted = async (t) => {
+    setSavingId(t.id);
+    try {
+      await setTournamentOutcome(t, 'busted');
+      await tournaments.reload({ quiet: true });
+      toast(`Saved ${t.tournament_name} as a bust.`, {
+        action: { label: 'Add finish', onClick: () => navigate(`/tournaments/${t.id}/edit?outcome=busted`) },
+      });
+    } catch (e) {
+      toast(e.message, { type: 'error' });
+    } finally {
+      setSavingId(null);
+    }
+  };
 
   const activeJourney = (journeys.data || []).find((j) => !j.is_completed);
   const recent = all.slice(0, 5);
@@ -89,6 +113,12 @@ export default function Dashboard() {
               <div className={`result-total num ${summary.net > 0.5 ? 'gain' : summary.net < -0.5 ? 'loss' : ''}`}>
                 {money(summary.net, { sign: true })}
               </div>
+              {notCounted && (
+                <p className="result-note">
+                  <span className="dot-waiting" aria-hidden="true" />
+                  {notCounted}
+                </p>
+              )}
             </div>
             <Segmented options={RANGES} value={range} onChange={setRange} label="Time range" size="sm" />
           </div>
@@ -107,11 +137,8 @@ export default function Dashboard() {
           )}
 
           <div className="result-edge">
-            <ChipEdge segments={edge} label={`Last ${edge.length} tournaments: ${edge.filter((e) => e === 'cash').length} cashes`} />
-            <div className="hero-edge-legend">
-              <span>Last {edge.length} tournaments</span>
-              <span><i className="lg-cash" /> Cash <i className="lg-played" /> No cash</span>
-            </div>
+            <ChipEdge segments={edge} label={formLabel(edge)} />
+            <ChipEdgeLegend segments={edge} />
           </div>
         </section>
       )}
@@ -122,10 +149,21 @@ export default function Dashboard() {
             <div className="pending-item" key={t.id}>
               <Trophy size={18} aria-hidden="true" />
               <div className="grow">
-                <strong className="truncate">{t.tournament_name}</strong>
-                <span className="muted">{formatDay(t.date, { short: true })}. Cashed or finished deep? Add your result.</span>
+                <strong className="truncate">How did {t.tournament_name} go?</strong>
+                <span className="muted">{formatDay(t.date, { short: true })} · {money(t.buy_in)} · Not in your totals yet</span>
               </div>
-              <Link to={`/tournaments/${t.id}/edit`} className="btn btn-secondary btn-sm">Add result</Link>
+              <div className="pending-actions">
+                {caps.outcome ? (
+                  <>
+                    <button type="button" className="btn btn-ghost" onClick={() => markBusted(t)} disabled={savingId === t.id}>
+                      {savingId === t.id ? 'Saving…' : 'Busted'}
+                    </button>
+                    <Link to={`/tournaments/${t.id}/edit?outcome=cashed`} className="btn btn-primary">Cashed</Link>
+                  </>
+                ) : (
+                  <Link to={`/tournaments/${t.id}/edit`} className="btn btn-secondary">Add result</Link>
+                )}
+              </div>
             </div>
           ))}
         </section>

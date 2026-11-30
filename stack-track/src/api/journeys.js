@@ -133,6 +133,8 @@ function trackerValues(e) {
     place: e.place,
     winnings: e.winnings,
     notes: e.notes,
+    // Only played events reach the tracker, so they're never 'playing'.
+    outcome: Number(e.winnings) > 0 ? 'cashed' : 'busted',
   };
 }
 

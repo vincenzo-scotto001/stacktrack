@@ -1,7 +1,7 @@
 import { supabase } from '../supabaseClient';
 import { getCaps, getUid, check, AppError } from './core';
 import { createActivity } from './feed';
-import { hasResult } from '../lib/stats';
+import { hasResult, outcomeOf, OUTCOMES } from '../lib/stats';
 
 const BASE_FIELDS = ['tournament_name', 'date', 'location', 'buy_in', 'action_sold', 'place', 'winnings'];
 const EXTRA_FIELDS = ['entries', 'game_type', 'notes'];
@@ -24,23 +24,35 @@ export function getMyHistory() {
   return historyCache;
 }
 
-/** Validate and normalise form values into a row for the tournaments table. */
+/**
+ * Validate and normalise form values into a row for the tournaments table.
+ * `values.outcome` is 'playing', 'busted' or 'cashed'; when it's missing
+ * (imports, older callers) it's worked out from the result fields.
+ */
 export function toRow(values) {
   const n = (v) => (v === '' || v == null ? null : Number(v));
   const name = String(values.tournament_name || '').trim();
-  if (!name) throw new AppError('Add the tournament name.');
-  if (!values.date) throw new AppError('Add the date you played.');
+  if (!name) throw new AppError('Add the tournament name.', 'tournament_name');
+  if (!values.date) throw new AppError('Add the date you played.', 'date');
   const buyIn = n(values.buy_in);
-  if (buyIn == null || Number.isNaN(buyIn) || buyIn < 0) throw new AppError('Buy-in must be zero or more.');
+  if (buyIn == null || Number.isNaN(buyIn) || buyIn < 0) throw new AppError('Add the buy-in: zero or more.', 'buy_in');
   const sold = n(values.action_sold) || 0;
-  if (sold < 0 || sold > 100) throw new AppError('Action sold must be between 0 and 100%.');
+  if (Number.isNaN(sold) || sold < 0 || sold > 100) throw new AppError('Action sold must be between 0 and 100%.', 'action_sold');
   const winnings = n(values.winnings) || 0;
-  if (winnings < 0) throw new AppError("Winnings can't be negative.");
+  if (Number.isNaN(winnings) || winnings < 0) throw new AppError("Cashed for can't be negative.", 'winnings');
   const place = n(values.place);
-  if (place != null && (place < 1 || !Number.isInteger(place))) throw new AppError('Place must be a whole number, 1 or higher.');
+  if (place != null && (Number.isNaN(place) || place < 1 || !Number.isInteger(place))) {
+    throw new AppError('Finish must be a whole number, 1 or higher.', 'place');
+  }
   const entries = n(values.entries);
-  if (entries != null && (entries < 1 || !Number.isInteger(entries))) throw new AppError('Entries must be a whole number.');
-  if (place && entries && place > entries) throw new AppError("Your place can't be higher than the number of entries.");
+  if (entries != null && (Number.isNaN(entries) || entries < 1 || !Number.isInteger(entries))) {
+    throw new AppError('Entries must be a whole number.', 'entries');
+  }
+  if (place && entries && place > entries) throw new AppError("Your finish can't be higher than the number of entries.", 'place');
+
+  const asked = OUTCOMES.includes(values.outcome) ? values.outcome : null;
+  if (asked === 'cashed' && !(winnings > 0)) throw new AppError('Add how much you cashed for.', 'winnings');
+  const outcome = outcomeOf({ winnings, place, date: values.date, outcome: asked });
 
   const row = {
     tournament_name: name,
@@ -48,9 +60,10 @@ export function toRow(values) {
     location: String(values.location || '').trim(),
     buy_in: buyIn,
     action_sold: sold,
-    place: place || null,
-    winnings,
+    place: outcome === 'playing' ? null : place || null,
+    winnings: outcome === 'cashed' ? winnings : 0,
   };
+  if (getCaps().outcome) row.outcome = outcome;
   if (getCaps().tournamentExtras) {
     row.entries = entries || null;
     row.game_type = values.game_type || null;
@@ -66,6 +79,7 @@ export function toRow(values) {
 function pick(row) {
   const fields = getCaps().tournamentExtras ? [...BASE_FIELDS, ...EXTRA_FIELDS] : [...BASE_FIELDS];
   if (getCaps().catalog) fields.push('catalog_event_id');
+  if (getCaps().outcome) fields.push('outcome');
   const out = {};
   fields.forEach((f) => {
     if (row[f] !== undefined) out[f] = row[f];
@@ -130,22 +144,46 @@ export async function updateTournament(id, values, previous) {
     .single();
   check(error, "Couldn't save your changes.");
   clearTournamentCache();
-  // Adding a result to a shared registration posts the result once. If the
-  // registration wasn't shared ("Share with friends" off), stay quiet.
-  if (previous && !hasResult(previous) && hasResult(data)) {
-    try {
-      const { data: posts } = await supabase
-        .from('activity_feed')
-        .select('activity_type')
-        .eq('tournament_id', id);
-      const types = (posts || []).map((p) => p.activity_type);
-      if (types.includes('tournament_added') && !types.includes('tournament_finished')) {
-        await createActivity('tournament_finished', id);
-      }
-    } catch (e) {
-      // non-blocking
+  await postResultOnce(previous, data);
+  return data;
+}
+
+// Adding a result to a shared registration posts the result once. If the
+// registration wasn't shared ("Share with friends" off), stay quiet.
+async function postResultOnce(previous, saved) {
+  if (!previous || hasResult(previous) || !hasResult(saved)) return;
+  try {
+    const { data: posts } = await supabase
+      .from('activity_feed')
+      .select('activity_type')
+      .eq('tournament_id', saved.id);
+    const types = (posts || []).map((p) => p.activity_type);
+    if (types.includes('tournament_added') && !types.includes('tournament_finished')) {
+      await createActivity('tournament_finished', saved.id);
     }
+  } catch (e) {
+    // non-blocking
   }
+}
+
+/**
+ * Close out a tournament that's still being played without opening the form.
+ * Used by the "How did it go?" prompt on Home. Needs migration 004.
+ */
+export async function setTournamentOutcome(t, outcome) {
+  if (!getCaps().outcome) throw new AppError('Open the tournament to add its result.');
+  if (outcome !== 'busted' && outcome !== 'playing') throw new AppError('Open the tournament to add how much you cashed for.');
+  const uid = await getUid();
+  const { data, error } = await supabase
+    .from('tournaments')
+    .update({ outcome, winnings: 0, ...(outcome === 'playing' ? { place: null } : {}) })
+    .eq('id', t.id)
+    .eq('user_id', uid)
+    .select()
+    .single();
+  check(error, "Couldn't save the result.");
+  clearTournamentCache();
+  await postResultOnce(t, data);
   return data;
 }
 

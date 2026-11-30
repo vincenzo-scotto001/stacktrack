@@ -121,8 +121,18 @@ export default function Stats() {
             )}
           </div>
 
+          {s.waiting + s.upcoming > 0 && s.count > 0 && (
+            <p className="faint stats-note">
+              {pluralize(s.waiting + s.upcoming, 'tournament')} without a result {s.waiting + s.upcoming === 1 ? 'isn’t' : 'aren’t'} counted yet.
+            </p>
+          )}
+
           {list.length === 0 ? (
             <EmptyState icon={ChartNoAxesCombined} title="No tournaments in this range">Pick a wider range to see your stats.</EmptyState>
+          ) : s.count === 0 ? (
+            <EmptyState icon={ChartNoAxesCombined} title="No results in this range yet">
+              {pluralize(s.waiting + s.upcoming, 'tournament')} here {s.waiting + s.upcoming === 1 ? 'is' : 'are'} still waiting for a result. Add how {s.waiting + s.upcoming === 1 ? 'it' : 'they'} went and your stats fill in.
+            </EmptyState>
           ) : (
             <>
               <section className="stats-hero">

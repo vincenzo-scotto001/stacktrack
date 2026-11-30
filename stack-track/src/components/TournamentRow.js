@@ -1,17 +1,35 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import Money from './ui/Money';
-import { enrich, hasResult } from '../lib/stats';
+import { enrich } from '../lib/stats';
 import { formatDay, ordinal, todayString } from '../lib/format';
 
-function outcome(t, showResults) {
-  if (!showResults) return null;
+function finishLabel(t) {
   if (t.place) {
     return `${ordinal(t.place)}${t.entries ? ` of ${Number(t.entries).toLocaleString('en-US')}` : ''}`;
   }
-  if (t.cashed) return 'Cashed';
-  if (t.date > todayString()) return 'Upcoming';
-  return 'No cash';
+  return t.cashed ? 'Cashed' : 'Busted';
+}
+
+/** Money and finish on the right of a row. Still-playing tournaments show no result. */
+function ResultEnd({ t }) {
+  if (t.outcome === 'playing') {
+    if (t.date > todayString()) {
+      return (
+        <>
+          <Money value={t.buyIn} className="faint" />
+          <small>Upcoming</small>
+        </>
+      );
+    }
+    return <span className="tag tag-orange">No result yet</span>;
+  }
+  return (
+    <>
+      <Money value={t.net} sign />
+      <small>{finishLabel(t)}</small>
+    </>
+  );
 }
 
 /**
@@ -42,8 +60,7 @@ export default function TournamentRow({ t: raw, editable = true, showResults = t
       </div>
       {showResults && (
         <div className="list-end">
-          {hasResult(t) || t.date <= todayString() ? <Money value={t.net} sign /> : <Money value={t.buyIn} className="faint" />}
-          <small>{outcome(t, showResults)}</small>
+          <ResultEnd t={t} />
         </div>
       )}
     </>
