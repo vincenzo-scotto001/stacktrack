@@ -205,6 +205,10 @@
   padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--s-5));
 }
 
+/* Adding or editing a tournament: the form's own Save bar replaces the tab bar */
+.shell.is-focus-task .tabbar { display: none; }
+.shell.is-focus-task .content { padding-bottom: var(--s-5); }
+
 .page {
   width: 100%;
   max-width: var(--content-max);

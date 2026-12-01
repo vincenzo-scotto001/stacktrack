@@ -263,6 +263,83 @@ input[type='number'].input { font-variant-numeric: tabular-nums; }
   .form-actions .btn { width: 100%; }
 }
 
+/* Save stays under the thumb on phones: a bar pinned to the bottom of the form */
+@media (max-width: 639px) {
+  .form-actions-sticky {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    flex-direction: row;
+    margin: var(--s-6) calc(-1 * var(--s-4)) calc(-1 * var(--s-4));
+    padding: var(--s-3) var(--s-4) calc(var(--s-3) + var(--safe-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 var(--r-md) var(--r-md);
+  }
+  .form-actions-sticky .btn { width: auto; }
+  .form-actions-sticky .btn-primary { flex: 1; }
+}
+.form-danger { margin-top: var(--s-5); }
+
+/* Your regulars: one tap fills the tournament */
+.quick-picks {
+  display: grid;
+  gap: var(--s-2);
+}
+@media (min-width: 640px) {
+  .quick-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.quick-pick {
+  display: grid;
+  gap: 2px;
+  min-height: 64px;
+  padding: var(--s-3) var(--s-4);
+  text-align: left;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+.quick-pick:hover { border-color: var(--text-3); }
+.quick-pick:active { background: var(--surface-3); }
+.quick-pick-name { font-weight: 600; line-height: 1.3; }
+.quick-pick-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s-3);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.quick-pick-count { color: var(--text-2); }
+
+/* The picked tournament, confirmed */
+.picked-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-2) var(--s-3) var(--s-4);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+}
+.picked-card-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.picked-card-title { font-size: var(--text-md); line-height: 1.3; }
+.picked-card-source,
+.picked-card-meta { font-size: var(--text-sm); color: var(--text-2); }
+.picked-card-source svg { display: inline; vertical-align: -3px; margin-right: 4px; }
+.picked-card-source svg.lucide-badge-check { color: var(--orange); }
+.picked-card-change { flex: none; padding: 0 var(--s-3); color: var(--orange); }
+.picked-card-edit {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border-color: transparent;
+  color: var(--text-2);
+}
+.picked-card-edit:hover:not(:disabled) { border-color: transparent; color: var(--text); }
+
 /* Toggle switch */
 .switch {
   display: flex;
@@ -819,39 +896,54 @@ button.list-row {
   top: calc(100% + 6px);
   left: 0;
   right: 0;
-  max-height: min(360px, 55vh);
+  max-height: min(420px, 60vh);
   overflow-y: auto;
-  margin: 0;
+  overscroll-behavior: contain;
   padding: var(--s-1);
-  list-style: none;
   background: var(--surface-2);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
   animation: rise 0.14s var(--ease);
 }
-.picker-head {
+.picker-group + .picker-group { margin-top: var(--s-1); padding-top: var(--s-1); border-top: 1px solid var(--line); }
+.picker-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
   padding: var(--s-2) var(--s-3) var(--s-1);
+}
+.picker-group-title {
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+.picker-group-head .tag { flex: none; }
+.picker-bucket {
+  padding: var(--s-2) var(--s-3) 2px;
   font-size: var(--text-xs);
   font-weight: 600;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .picker-option {
   display: flex;
   align-items: center;
   gap: var(--s-3);
+  min-height: 48px;
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-sm);
   cursor: pointer;
 }
-.picker-option.is-active { background: var(--surface-3); }
+.picker-option.is-active { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .picker-main { flex: 1; min-width: 0; }
 .picker-name {
-  display: block;
-  font-weight: 600;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 600;
+  line-height: 1.3;
 }
 .picker-meta {
   display: flex;
@@ -861,24 +953,51 @@ button.list-row {
   color: var(--text-2);
   min-width: 0;
 }
-.picker-meta .truncate { max-width: 100%; }
 .picker-option .tag { flex: none; }
+.picker-more,
+.picker-new { gap: var(--s-2); font-weight: 600; color: var(--orange); }
+.picker-new { margin-top: var(--s-1); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); }
 .picker-note {
   padding: var(--s-3);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.picked-note {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+.picker-cancel { flex: none; }
+
+/* Phones: the field opens a full-height search */
+body.picker-sheet-open { overflow: hidden; }
+.picker.is-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding-top: var(--safe-top);
+  background: var(--bg);
+}
+.picker.is-sheet .picker-field {
+  display: flex;
+  align-items: center;
   gap: var(--s-2);
-  margin-top: var(--s-1);
-  font-size: var(--text-sm);
-  color: var(--text-2);
+  padding: var(--s-3) var(--s-2) var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line);
 }
-.picked-note svg { color: var(--orange); margin-top: 2px; }
-.picked-text { display: flex; flex-wrap: wrap; column-gap: var(--s-3); }
-@media (max-width: 639px) {
-  .picker-option .tag { display: none; }
-  .picker-option:has(.tag-orange) .tag-orange { display: inline-flex; }
+.picker.is-sheet .picker-field .input { flex: 1; min-width: 0; }
+.picker.is-sheet .picker-list {
+  position: static;
+  flex: 1;
+  max-height: none;
+  padding: var(--s-2) 0 calc(var(--s-6) + var(--safe-bottom));
+  background: var(--bg);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
 }
+.picker.is-sheet .picker-group-head,
+.picker.is-sheet .picker-bucket,
+.picker.is-sheet .picker-note { padding-left: var(--s-4); padding-right: var(--s-4); }
+.picker.is-sheet .picker-option { min-height: 56px; padding: var(--s-2) var(--s-4); border-radius: 0; }
+.picker.is-sheet .picker-group + .picker-group { margin-top: var(--s-3); }
