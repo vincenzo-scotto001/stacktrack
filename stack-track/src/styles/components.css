@@ -123,7 +123,7 @@
   min-height: 46px;
   padding: 0 var(--s-4);
   background: var(--surface-2);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-control);
   border-radius: var(--r-md);
   color: var(--text);
   font-size: var(--text-md);
@@ -142,7 +142,7 @@
 
 .input:hover,
 .select:hover,
-.textarea:hover { border-color: var(--line-strong); }
+.textarea:hover { border-color: var(--text-3); }
 
 .input:focus,
 .select:focus,
@@ -355,7 +355,7 @@ input[type='number'].input { font-variant-numeric: tabular-nums; }
   height: 28px;
   border-radius: var(--r-pill);
   background: var(--surface-3);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-control);
   position: relative;
   transition: background-color 0.2s var(--ease);
   cursor: pointer;
@@ -543,7 +543,7 @@ button.list-row {
   border-radius: 50%;
   background: var(--chip);
   box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
-  color: #fff;
+  color: var(--chip-ink, #fff);
   font-size: calc(var(--size) * 0.3);
   font-weight: 800;
   font-stretch: var(--wide);
@@ -561,11 +561,12 @@ button.list-row {
   flex: 1;
   min-width: 6px;
   border-radius: 2px;
-  background: var(--surface-3);
+  /* Not played yet: an empty square, outlined so it still shows. */
+  border: 1.5px solid var(--text-3);
 }
 .chip-edge-seg.is-played { background: var(--text-3); }
-.chip-edge-seg.is-cash { background: var(--orange); }
-.chip-edge-seg.is-waiting { background: transparent; border: 1.5px dashed var(--orange); }
+.chip-edge-seg.is-cash { background: var(--orange); border-color: var(--orange); }
+.chip-edge-seg.is-waiting { border: 1.5px dashed var(--orange); }
 
 /* ---------- Segmented ---------- */
 .segmented {
@@ -598,7 +599,7 @@ button.list-row {
 .segmented button:hover,
 .segmented a:hover { color: var(--text); }
 .segmented button.is-active,
-.segmented a.is-active { background: var(--surface-3); color: var(--text); }
+.segmented a.is-active { background: var(--surface-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-control); }
 .segmented-sm button { min-height: 30px; padding: 0 var(--s-3); font-size: var(--text-xs); }
 .segmented-block {
   display: grid;

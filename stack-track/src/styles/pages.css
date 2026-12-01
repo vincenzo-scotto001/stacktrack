@@ -212,6 +212,8 @@
 @media (max-width: 639px) {
   .hide-mobile { display: none; }
   .form-actions .mr-auto { margin-right: 0; }
+  .btn-icon-phone { width: 44px; min-height: 44px; padding: 0; }
+  .btn-icon-phone .btn-label { display: none; }
 }
 
 /* Charts */
@@ -604,7 +606,7 @@
 .comment-delete { width: 32px; height: 32px; color: var(--text-3); }
 .comment-form { display: flex; gap: var(--s-2); align-items: center; }
 .comment-form .input { min-height: 40px; border-radius: var(--r-pill); }
-.comment-send { color: var(--orange); }
+.comment-send { flex: none; color: var(--orange); }
 .comment-send:disabled { color: var(--text-3); cursor: default; }
 
 /* =========================================================
@@ -758,3 +760,36 @@
 .import-hint { font-size: var(--text-sm); color: var(--text-2); }
 .import-hint code { color: var(--text); background: var(--surface-3); padding: 1px 6px; border-radius: 4px; font-size: 0.85em; }
 .events-table td.r .icon-btn { width: 32px; height: 32px; }
+
+/* =========================================================
+   Hit areas and touch targets
+   ========================================================= */
+/* Text links and small avatars in tight rows keep their look; an invisible
+   ::after gives each a touch area about 44px tall. */
+.back-link, .panel-head a, .btn-link, .feed-name, .comment-author, .logo, .feed-avatar, .comment-avatar { position: relative; }
+.back-link::after, .panel-head a::after, .btn-link::after, .comment-author::after {
+  content: '';
+  position: absolute;
+  inset: -12px -4px;
+}
+.feed-name::after { content: ''; position: absolute; inset: -10px -8px; }
+.logo::after { content: ''; position: absolute; inset: -9px -6px; }
+.feed-avatar::after { content: ''; position: absolute; inset: 0 -4px; }
+.comment-avatar::after { content: ''; position: absolute; inset: -8px; }
+
+/* Fingers need 44px. Mouse and trackpad sizes stay as they are. */
+@media (pointer: coarse) {
+  .btn-sm, .btn-text { min-height: 44px; }
+  .segmented button, .segmented a, .segmented-sm button { min-height: 44px; min-width: 44px; justify-content: center; }
+  .select-sm { min-height: 44px; }
+  .icon-btn,
+  .toast-close,
+  .comment-delete,
+  .events-table td.r .icon-btn { width: 44px; height: 44px; }
+  .comment-send { width: 44px; }
+  .comment-form .input { min-height: 44px; }
+  .feed-action { min-height: 44px; min-width: 44px; justify-content: center; }
+  .toast-action, .saved-actions .toast-action { min-height: 44px; }
+  .switch { min-height: 44px; }
+}
+
