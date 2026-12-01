@@ -547,6 +547,52 @@
 .feed-action.is-open { color: var(--text); }
 @keyframes pop { 50% { transform: scale(1.25); } }
 
+/* Playing now: registrations wait here until their result posts */
+.playing { margin-bottom: var(--s-3); }
+.playing-group + .playing-group { border-top: 1px solid var(--line); }
+.playing .panel-head { margin-bottom: var(--s-1); }
+.playing-row { display: flex; align-items: center; gap: var(--s-2); border-top: 1px solid var(--line); }
+.playing .list > li:first-child { border-top: 0; }
+.playing-link {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  padding: var(--s-2) var(--s-5);
+  color: var(--text);
+  text-decoration: none;
+}
+.playing-link:hover { color: var(--text); }
+@media (hover: hover) { .playing-row:hover { background: var(--surface-2); } }
+.playing-row:has(.playing-luck, .playing-sent) .playing-link { padding-right: var(--s-2); }
+.playing-who { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.playing-who strong { font-weight: 700; }
+.playing-who .faint { font-size: var(--text-sm); }
+.playing-when.is-narrow { display: none; }
+/* One line on wider screens ("Event #7 · Seminole Hard Rock Showdown"),
+   tournament and place on their own lines on phones. */
+.playing-detail { display: block; font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.playing-where::before { content: ' · '; }
+.playing-where.is-empty { display: none; }
+.playing-luck, .playing-sent { flex: none; margin-right: var(--s-5); }
+.playing-sent { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
+.playing-more { padding: 0 var(--s-5) var(--s-4); font-size: var(--text-sm); }
+@media (max-width: 639px) {
+  .playing-link { padding: var(--s-3) var(--s-4); align-items: flex-start; }
+  .playing-link .avatar { margin-top: 2px; }
+  .playing-detail { white-space: normal; }
+  .playing-detail > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .playing-where, .playing-where.is-empty { display: block; font-size: var(--text-xs); }
+  .playing-where::before { content: none; }
+  .playing-when.is-wide { display: none; }
+  .playing-when.is-narrow { display: inline; }
+  .playing-luck { padding: 0 var(--s-3); }
+  .playing-luck, .playing-sent { margin-right: var(--s-4); }
+  .playing-more { padding: 0 var(--s-4) var(--s-3); }
+}
+
 .comments { margin-top: var(--s-2); padding-top: var(--s-3); border-top: 1px solid var(--line); }
 .comments-loading { font-size: var(--text-sm); }
 .comment-list { display: grid; gap: var(--s-3); margin-bottom: var(--s-3); }

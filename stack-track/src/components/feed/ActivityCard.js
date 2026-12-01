@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, MessageCircle, Trash2, Send } from 'lucide-react';
 import Avatar from '../ui/Avatar';
-import { fullName, money, ordinal, timeAgo, pluralize } from '../../lib/format';
+import { fullName, money, ordinal, timeAgo, pluralize, todayString } from '../../lib/format';
+import { outcomeOf } from '../../lib/stats';
+import { placeLabel } from '../../lib/feed';
 import { setLiked, listComments, addComment, deleteComment } from '../../api/feed';
 import { useUI } from '../../context/UIContext';
 import { useAuth } from '../../context/AuthContext';
@@ -12,11 +14,14 @@ function describe(item) {
   const name = t?.tournament_name || 'a tournament';
   const m = item.metadata || {};
   switch (item.type) {
+    // A tournament post describes where the tournament stands now, so a
+    // registration opened from a notification after the result still reads right.
     case 'tournament_added':
-      return { verb: 'Registered for', object: name };
     case 'tournament_finished': {
-      if (!t) return { verb: 'Finished', object: name };
+      if (!t) return { verb: item.type === 'tournament_added' ? 'Registered for' : 'Finished', object: name };
       if (!item.showResults) return { verb: 'Played', object: name };
+      const today = todayString();
+      if (outcomeOf(t, today) === 'playing') return { verb: String(t.date) <= today ? 'Playing' : 'Registered for', object: name };
       if (Number(t.winnings) > 0) return { verb: Number(t.place) === 1 ? 'Won' : 'Cashed in', object: name };
       if (t.place) return { verb: `Finished ${ordinal(t.place)} in`, object: name };
       return { verb: 'Busted', object: name };
@@ -51,15 +56,16 @@ function ResultLine({ item }) {
     );
   }
   if (!t) return null;
-  if (item.type === 'tournament_added') {
+  const where = placeLabel(t);
+  if (outcomeOf(t) === 'playing') {
     return (
       <div className="feed-tags">
         <span className="tag num">{money(t.buy_in)} buy-in</span>
-        {t.location && <span className="tag">{t.location}</span>}
+        {where && <span className="tag">{where}</span>}
       </div>
     );
   }
-  if (!item.showResults) return t.location ? <div className="feed-tags"><span className="tag">{t.location}</span></div> : null;
+  if (!item.showResults) return where ? <div className="feed-tags"><span className="tag">{where}</span></div> : null;
   const cashed = Number(t.winnings) > 0;
   const place = Number(t.place) || null;
   const entries = Number(t.entries) || null;
@@ -71,7 +77,7 @@ function ResultLine({ item }) {
         {place === 1 && <span className="tag tag-orange">Champion</span>}
         {place > 1 && place <= 9 && cashed && <span className="tag tag-orange">Final table</span>}
         {!cashed && <span className="tag num">{money(t.buy_in)} buy-in</span>}
-        {t.location && <span className="tag">{t.location}</span>}
+        {where && <span className="tag">{where}</span>}
       </div>
     </div>
   );
