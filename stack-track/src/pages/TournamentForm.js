@@ -15,6 +15,7 @@ import { enrich, outcomeOf } from '../lib/stats';
 import TournamentPicker from '../components/TournamentPicker';
 import { fillFromSuggestion, historySuggestions, relativeDay, formatTime } from '../lib/catalog';
 import { money, todayString, toDayString, pluralize } from '../lib/format';
+import { resultSummary } from '../lib/milestones';
 import useMediaQuery from '../hooks/useMediaQuery';
 
 const GAMES = ['NLH', 'PLO', 'PLO8', 'Mixed', 'Stud', 'Other'];
@@ -102,7 +103,7 @@ export default function TournamentForm() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { caps } = useAuth();
-  const { toast, confirm } = useUI();
+  const { toast, showResult, confirm } = useUI();
   const history = useAsync(() => listTournaments(), []);
   const journeys = useAsync(() => (!editing && caps.journeyLinks ? listJourneys() : Promise.resolve([])), [editing, caps.journeyLinks]);
   const narrow = useMediaQuery('(max-width: 639px)');
@@ -270,22 +271,38 @@ export default function TournamentForm() {
     };
     setBusy(true);
     try {
+      const others = history.data || [];
       if (editing) {
-        await updateTournament(id, payload, original);
-        toast('Changes saved.');
+        const saved = await updateTournament(id, payload, original);
+        // Closing out a tournament that was still being played gets the result
+        // card; fixing a typo in a finished one is just saved.
+        const result = outcomeOf(original) === 'playing' ? resultSummary(saved, others) : null;
+        if (result) showResult({ ...result, where: saved.location });
+        else toast('Changes saved.');
         navigate('/tournaments');
       } else {
         const created = await createTournament(payload, { postToFeed: share });
         let message = 'Tournament saved.';
+        let linkedTo = null;
         if (journeyEvent) {
           try {
             await linkJourneyEvent(journeyEvent.event.id, created);
-            message = `Saved to your tournaments and ${journeyEvent.journey.name}.`;
+            linkedTo = journeyEvent.journey.name;
+            message = `Saved to your tournaments and ${linkedTo}.`;
           } catch (linkErr) {
             toast(linkErr.message, { type: 'error' });
           }
         }
-        toast(message, { action: { label: 'Add another', onClick: () => navigate('/tournaments/new') } });
+        const addAnother = { label: 'Add another', onClick: () => navigate('/tournaments/new') };
+        const result = resultSummary(created, others);
+        if (result) {
+          showResult(
+            { ...result, where: picked?.series_name || created.location, note: linkedTo && `Added to ${linkedTo}` },
+            { actions: [addAnother] },
+          );
+        } else {
+          toast(message, { action: addAnother });
+        }
         navigate('/tournaments');
       }
     } catch (err) {

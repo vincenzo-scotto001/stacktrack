@@ -17,6 +17,7 @@ import { listJourneys } from '../api/journeys';
 import { listFeed } from '../api/feed';
 import { summarize, cumulativeSeries, filterByRange, recentForm, hasResult } from '../lib/stats';
 import { money, percent, formatDay, todayString } from '../lib/format';
+import { resultSummary } from '../lib/milestones';
 
 const RANGES = [
   { id: '30d', label: '30 days' },
@@ -43,7 +44,7 @@ function notCountedLabel({ waiting, upcoming }) {
 
 export default function Dashboard() {
   const { profile, caps } = useAuth();
-  const { toast } = useUI();
+  const { toast, showResult } = useUI();
   const navigate = useNavigate();
   const [range, setRange] = useState('ytd');
   const [savingId, setSavingId] = useState(null);
@@ -67,10 +68,11 @@ export default function Dashboard() {
   const markBusted = async (t) => {
     setSavingId(t.id);
     try {
-      await setTournamentOutcome(t, 'busted');
+      const saved = await setTournamentOutcome(t, 'busted');
+      const result = resultSummary(saved, all);
       await tournaments.reload({ quiet: true });
-      toast(`Saved ${t.tournament_name} as a bust.`, {
-        action: { label: 'Add finish', onClick: () => navigate(`/tournaments/${t.id}/edit?outcome=busted`) },
+      showResult({ ...result, where: saved.location }, {
+        actions: [{ label: 'Add finish', onClick: () => navigate(`/tournaments/${t.id}/edit?outcome=busted`) }],
       });
     } catch (e) {
       toast(e.message, { type: 'error' });

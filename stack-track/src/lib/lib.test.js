@@ -14,6 +14,8 @@ import { money, ordinal, parseDay, toDayString, compactMoney, percent } from './
 import {
   parseCsv, importTournamentsFromCsv, tournamentsToCsv, importScheduleFromCsv, parseTime, parseAmount, parseWeekday, parseOutcome,
 } from './csv';
+import { playingWhen, splitPlaying, placeLabel } from './feed';
+import { milestonesFor, resultSummary } from './milestones';
 
 const T = (o) => ({ id: Math.random().toString(36).slice(2), tournament_name: 'Event', location: 'Venue', action_sold: 0, winnings: 0, place: null, ...o });
 
@@ -440,5 +442,108 @@ describe('journey events for Add tournament', () => {
     expect(matchJourneyEvent({ source: 'history', name: 'Event D', venue: 'Borgata' }, open)).toBeNull();
     expect(openEventsTitle(open)).toBe('Next in Seminole Showdown');
     expect(openEventsTitle([...open, { event: ev('z', today), journey: { name: 'WSOP' } }])).toBe('From your journeys');
+  });
+});
+
+describe('feed: Playing now', () => {
+  const today = '2026-11-30'; // a Monday
+  const reg = (id, date, extra = {}) => ({ id, createdAt: `${date}T10:00:00Z`, tournament: T({ id: `t-${id}`, date, buy_in: 100, outcome: 'playing', ...extra }) });
+
+  test('labels when someone is playing', () => {
+    expect(playingWhen('2026-11-30', today)).toBe('Today');
+    expect(playingWhen('2026-11-29', today)).toBe('Since yesterday');
+    expect(playingWhen('2026-11-28', today)).toBe('Since Sat');
+    expect(playingWhen('2026-12-01', today)).toBe('Tomorrow');
+    expect(playingWhen('2026-12-04', today)).toBe('Fri');
+    expect(playingWhen('2026-12-12', today)).toBe('Dec 12');
+  });
+
+  test('splits into playing now and up next, dropping stale and finished ones', () => {
+    const items = [
+      reg('today', '2026-11-30'),
+      reg('day2', '2026-11-29'),
+      reg('forgotten', '2026-11-20'),
+      reg('tomorrow', '2026-12-01'),
+      reg('friday', '2026-12-04'),
+      reg('far', '2026-12-30'),
+      reg('cashed', '2026-11-30', { winnings: 500, outcome: 'cashed' }),
+      { id: 'private', tournament: null },
+    ];
+    const { now, next, moreNext } = splitPlaying(items, today);
+    expect(now.map((i) => i.id)).toEqual(['today', 'day2']);
+    expect(next.map((i) => i.id)).toEqual(['tomorrow', 'friday']);
+    expect(moreNext).toBe(0);
+  });
+
+  test('up next keeps the soonest few', () => {
+    const items = ['12-01', '12-02', '12-03', '12-04', '12-05', '12-06', '12-07'].map((d) => reg(d, `2026-${d}`));
+    const { next, moreNext } = splitPlaying(items, today, { nextLimit: 5 });
+    expect(next.map((i) => i.id)).toEqual(['12-01', '12-02', '12-03', '12-04', '12-05']);
+    expect(moreNext).toBe(2);
+  });
+
+  test('series name beats the venue', () => {
+    expect(placeLabel(T({ location: 'Seminole Hard Rock', series_name: 'Seminole Hard Rock Showdown' }))).toBe('Seminole Hard Rock Showdown');
+    expect(placeLabel(T({ location: 'Aria', series_name: null }))).toBe('Aria');
+    expect(placeLabel(null)).toBe('');
+  });
+});
+
+describe('milestones after saving', () => {
+  const today = '2026-11-30';
+  let n = 0;
+  const played = (date, winnings = 0, extra = {}) => {
+    n += 1;
+    return T({ id: `h${n}`, date, buy_in: 100, winnings, outcome: winnings ? 'cashed' : 'busted', ...extra });
+  };
+
+  test('a bust has no milestones, and a registration has no card', () => {
+    const bust = played('2026-11-30');
+    expect(milestonesFor(bust, [], today)).toEqual([]);
+    expect(resultSummary(T({ id: 'r', date: '2026-12-02', buy_in: 100, outcome: 'playing' }), [], today)).toBeNull();
+  });
+
+  test('first cash ever', () => {
+    const history = [played('2026-11-01'), played('2026-11-02')];
+    const ids = milestonesFor(played('2026-11-30', 300), history, today).map((m) => m.id);
+    expect(ids).toEqual(['first-cash']);
+  });
+
+  test('biggest cash yet needs a few earlier cashes', () => {
+    const fewCashes = [played('2026-01-01', 400), played('2026-02-01', 300)];
+    expect(milestonesFor(played('2026-11-30', 900), fewCashes, today).map((m) => m.id)).toEqual(['biggest-year']);
+    const history = [played('2025-01-01', 400), played('2025-02-01', 300), played('2026-03-01', 500)];
+    expect(milestonesFor(played('2026-11-30', 900), history, today).map((m) => m.id)).toEqual(['biggest-ever']);
+    expect(milestonesFor(played('2026-11-30', 450), history, today).map((m) => m.id)).toEqual([]);
+  });
+
+  test('biggest of the year when not the biggest ever', () => {
+    const history = [played('2025-01-01', 5000), played('2025-02-01', 300), played('2025-03-01', 300), played('2026-03-01', 200), played('2026-04-01', 250)];
+    expect(milestonesFor(played('2026-11-30', 600), history, today).map((m) => m)).toEqual([{ id: 'biggest-year', label: 'Biggest cash of 2026' }]);
+  });
+
+  test('final table, champion and first cash in a while', () => {
+    const history = [played('2026-01-01', 200), ...['11-01', '11-02', '11-03', '11-04', '11-05', '11-06'].map((d) => played(`2026-${d}`))];
+    const ft = milestonesFor(played('2026-11-30', 150, { place: 7 }), history, today);
+    expect(ft.map((m) => m.id)).toEqual(['final-table', 'drought']);
+    expect(ft[1].label).toBe('First cash in 6 tournaments');
+    expect(milestonesFor(played('2026-11-30', 150, { place: 1 }), history, today)[0].label).toBe('Champion');
+  });
+
+  test('editing a result ignores its own earlier version', () => {
+    const history = [played('2026-01-01', 400), played('2026-02-01', 300), played('2026-03-01', 200)];
+    const saved = played('2026-11-30', 1000);
+    const withOldSelf = [...history, { ...saved, winnings: 100 }];
+    expect(milestonesFor(saved, withOldSelf, today).map((m) => m.id)).toEqual(['biggest-ever']);
+  });
+
+  test('summary has the amount, place and the year so far', () => {
+    const history = [played('2026-05-01', 0), played('2026-06-01', 350), played('2025-06-01', 9000)];
+    const s = resultSummary(played('2026-11-30', 1420, { place: 61, entries: 415 }), history, today);
+    expect(s).toMatchObject({ outcome: 'cashed', cash: 1420, net: 1320, place: 61, entries: 415, year: '2026', yearLabel: '2026 so far' });
+    expect(s.yearNet).toBe(-100 + 250 + 1320);
+    const bust = resultSummary(played('2025-12-30'), history, today);
+    expect(bust).toMatchObject({ outcome: 'busted', net: -100, yearLabel: '2025 total', milestones: [] });
+    expect(bust.yearNet).toBe(8900 - 100);
   });
 });

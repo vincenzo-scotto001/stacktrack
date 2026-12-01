@@ -165,11 +165,23 @@ async function keepJourneyInStep(row) {
   }
 }
 
-// Adding a result to a shared registration posts the result once. If the
+// Adding a result to a shared registration turns that "Registered for" post
+// into the result (migration 005): it moves to the top of friends' feeds and
+// keeps its likes and comments. Without 005 nothing matches, so the result is
+// posted on its own and the feed hides the old registration. If the
 // registration wasn't shared ("Share with friends" off), stay quiet.
 async function postResultOnce(previous, saved) {
   if (!previous || hasResult(previous) || !hasResult(saved)) return;
   try {
+    const uid = await getUid();
+    const { data: resolved, error } = await supabase
+      .from('activity_feed')
+      .update({ activity_type: 'tournament_finished', created_at: new Date().toISOString() })
+      .eq('tournament_id', saved.id)
+      .eq('user_id', uid)
+      .eq('activity_type', 'tournament_added')
+      .select('id');
+    if (!error && resolved && resolved.length) return;
     const { data: posts } = await supabase
       .from('activity_feed')
       .select('activity_type')

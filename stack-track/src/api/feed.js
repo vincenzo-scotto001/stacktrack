@@ -14,34 +14,100 @@ export async function createActivity(type, tournamentId = null, metadata = {}) {
   return data;
 }
 
+const FEED_COLUMNS = 'id, user_id, activity_type, tournament_id, metadata, created_at';
+
 function tournamentColumns() {
-  const base = 'id, tournament_name, date, location, buy_in, action_sold, place, winnings';
-  return getCaps().tournamentExtras ? `${base}, entries, game_type` : base;
+  const caps = getCaps();
+  let cols = 'id, tournament_name, date, location, buy_in, action_sold, place, winnings';
+  if (caps.tournamentExtras) cols += ', entries, game_type';
+  if (caps.outcome) cols += ', outcome';
+  if (caps.catalog) cols += ', catalog_event_id';
+  return cols;
+}
+
+// Official series events carry the festival's name, so friends see
+// "Seminole Hard Rock Showdown" next to "Event #4" instead of only the venue.
+// Daily and weekly schedules (no dates) keep showing the venue.
+async function seriesNames(tournaments) {
+  const eventIds = unique(tournaments.map((t) => t.catalog_event_id));
+  if (!eventIds.length) return {};
+  try {
+    const { data: events } = await supabase.from('catalog_events').select('id, series_id').in('id', eventIds);
+    const seriesIds = unique((events || []).map((e) => e.series_id));
+    if (!seriesIds.length) return {};
+    const { data: series } = await supabase.from('catalog_series').select('id, name, start_date').in('id', seriesIds);
+    const names = Object.fromEntries((series || []).filter((x) => x.start_date).map((x) => [x.id, x.name]));
+    return Object.fromEntries((events || []).filter((e) => names[e.series_id]).map((e) => [e.id, names[e.series_id]]));
+  } catch (e) {
+    return {};
+  }
+}
+
+// What the feed list shows. Registrations live in the Playing now strip
+// (listPlaying) until their result turns them into a result post. A private
+// player's tournament posts have nothing to show, and a result that was
+// cleared again isn't a result.
+function worthACard(item) {
+  if (item.type !== 'tournament_finished') return true;
+  return !!item.tournament && item.tournament.outcome !== 'playing';
 }
 
 /**
  * One page of the feed with authors, tournaments, like and comment counts —
- * 5 queries total instead of 2 extra queries per post.
+ * a handful of queries in total instead of 2 extra queries per post.
+ * Registrations aren't included: they're in listPlaying.
  * @param {{ limit?: number, before?: string, userIds?: string[] }} opts
+ *   before  – the `cursor` of the previous page
  *   userIds – restrict to these authors (defaults to you + your friends)
+ * @returns {Promise<{ items: object[], hasMore: boolean, cursor: string|null }>}
  */
 export async function listFeed({ limit = 15, before, userIds } = {}) {
   const uid = await getUid();
   const authors = userIds || [uid, ...(await getFriendIds())];
-  let query = supabase
-    .from('activity_feed')
-    .select('id, user_id, activity_type, tournament_id, metadata, created_at')
-    .in('user_id', authors)
-    .order('created_at', { ascending: false })
-    .limit(limit);
-  if (before) query = query.lt('created_at', before);
-  const { data, error } = await query;
-  check(error, "Couldn't load the feed.");
-  const acts = data || [];
-  if (!acts.length) return { items: [], hasMore: false };
+  const items = [];
+  let cursor = before || null;
+  let hasMore = true;
+  // Posts with nothing to show are skipped, so read up to three pages to
+  // fill this one.
+  for (let round = 0; round < 3 && hasMore && items.length < limit; round += 1) {
+    let query = supabase
+      .from('activity_feed')
+      .select(FEED_COLUMNS)
+      .in('user_id', authors)
+      .neq('activity_type', 'tournament_added')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (cursor) query = query.lt('created_at', cursor);
+    const { data, error } = await query;
+    check(error, "Couldn't load the feed.");
+    const acts = data || [];
+    hasMore = acts.length === limit;
+    if (!acts.length) break;
+    cursor = acts[acts.length - 1].created_at;
+    items.push(...(await hydrate(acts, uid)).filter(worthACard));
+  }
+  return { items, hasMore, cursor };
+}
 
-  const items = await hydrate(acts, uid);
-  return { items, hasMore: acts.length === limit };
+/**
+ * Registrations from you and your friends that are still waiting for a
+ * result, for the Playing now strip. lib/feed's splitPlaying groups them.
+ */
+export async function listPlaying({ userIds } = {}) {
+  const uid = await getUid();
+  const authors = userIds || [uid, ...(await getFriendIds())];
+  const since = new Date(Date.now() - 45 * 86400000).toISOString();
+  const { data, error } = await supabase
+    .from('activity_feed')
+    .select(FEED_COLUMNS)
+    .in('user_id', authors)
+    .eq('activity_type', 'tournament_added')
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(40);
+  check(error, "Couldn't load who's playing.");
+  if (!data || !data.length) return [];
+  return (await hydrate(data, uid)).filter((i) => i.tournament);
 }
 
 async function hydrate(acts, uid) {
@@ -51,9 +117,11 @@ async function hydrate(acts, uid) {
     getProfiles(acts.map((a) => a.user_id)),
     tIds.length ? supabase.from('tournaments').select(tournamentColumns()).in('id', tIds) : { data: [] },
     supabase.from('activity_likes').select('activity_id, user_id').in('activity_id', ids),
-    supabase.from('activity_comments').select('activity_id').in('activity_id', ids),
+    supabase.from('activity_comments').select('activity_id, user_id').in('activity_id', ids),
   ]);
-  const tournaments = Object.fromEntries((tRes.data || []).map((t) => [t.id, t]));
+  const rows = tRes.data || [];
+  const series = await seriesNames(rows);
+  const tournaments = Object.fromEntries(rows.map((t) => [t.id, { ...t, series_name: series[t.catalog_event_id] || null }]));
   const likes = likeRes.data || [];
   const comments = commentRes.data || [];
 
@@ -76,6 +144,7 @@ async function hydrate(acts, uid) {
       likeCount: likes.filter((l) => l.activity_id === a.id).length,
       likedByMe: likes.some((l) => l.activity_id === a.id && l.user_id === uid),
       commentCount: comments.filter((c) => c.activity_id === a.id).length,
+      commentedByMe: comments.some((c) => c.activity_id === a.id && c.user_id === uid),
     };
   });
   return items;
@@ -86,7 +155,7 @@ export async function getActivity(id) {
   const uid = await getUid();
   const { data, error } = await supabase
     .from('activity_feed')
-    .select('id, user_id, activity_type, tournament_id, metadata, created_at')
+    .select(FEED_COLUMNS)
     .eq('id', id)
     .maybeSingle();
   check(error, "Couldn't load that post.");

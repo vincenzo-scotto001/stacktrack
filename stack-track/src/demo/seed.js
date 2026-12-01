@@ -250,6 +250,21 @@ export function seedDatabase(now) {
     { id: 'f-req-out', user_id: 'u-me', friend_id: 'u-ben', status: 'pending', created_at: daysAgo(now, 3).toISOString() },
   );
 
+  // Friends in a tournament right now or registered for one soon, for the
+  // Playing now strip. The Seminole events match the official schedule below.
+  const on = (offset) => dayStr(daysAgo(now, -offset));
+  const hoursAgo = (h) => new Date(now.getTime() - h * 3600 * 1000).toISOString();
+  const registration = (id, userId, name, date, venue, buyIn, created) => ({
+    id, user_id: userId, tournament_name: name, date, location: venue, buy_in: buyIn, action_sold: 0, place: null,
+    winnings: 0, outcome: 'playing', entries: null, game_type: 'NLH', notes: null, created_at: created,
+  });
+  db.tournaments.push(
+    registration('t-live-maya', 'u-maya', 'Aria Daily $240', on(0), 'Aria', 240, hoursAgo(26)),
+    registration('t-live-tom', 'u-tom', 'Event #7 $1,100 Bounty', on(-2), 'Seminole Hard Rock', 1100, hoursAgo(68)),
+    registration('t-next-dre', 'u-dre', 'Event #9 $250 Turbo', on(1), 'Seminole Hard Rock', 250, hoursAgo(25)),
+    registration('t-next-sofia', 'u-sofia', 'Event #11 $1,700 Main Event Day 1A', on(3), 'Seminole Hard Rock', 1700, hoursAgo(44)),
+  );
+
   // Feed: recent tournaments become activities
   const recent = db.tournaments
     .filter((t) => ['u-me', 'u-maya', 'u-dre', 'u-sofia', 'u-tom', 'u-priya'].includes(t.user_id))

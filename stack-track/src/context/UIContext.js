@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import Modal from '../components/ui/Modal';
+import ResultCard from '../components/ui/ResultCard';
 
 const UIContext = createContext(null);
 
@@ -15,15 +16,39 @@ export function UIProvider({ children }) {
   const [dialog, setDialog] = useState(null);
   const resolver = useRef(null);
 
-  const dismiss = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+  const timers = useRef(new Map());
+
+  const dismiss = useCallback((id) => {
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    setToasts((t) => t.filter((x) => x.id !== id));
+  }, []);
+
+  const schedule = useCallback((id, ms) => {
+    clearTimeout(timers.current.get(id));
+    if (ms) timers.current.set(id, setTimeout(() => dismiss(id), ms));
+  }, [dismiss]);
 
   const toast = useCallback((message, { type = 'success', action, duration = 3800 } = {}) => {
     toastId += 1;
     const id = toastId;
     setToasts((t) => [...t.slice(-2), { id, message, type, action }]);
-    if (duration) setTimeout(() => dismiss(id), duration);
+    schedule(id, duration);
     return id;
-  }, [dismiss]);
+  }, [schedule]);
+
+  /**
+   * The card after saving a result: lib/milestones' resultSummary plus up to
+   * two actions ({ label, onClick }). It replaces any earlier result card and
+   * stays while the pointer or focus is on it.
+   */
+  const showResult = useCallback((result, { actions = [], duration = 9000 } = {}) => {
+    toastId += 1;
+    const id = toastId;
+    setToasts((t) => [...t.filter((x) => x.type !== 'result').slice(-1), { id, type: 'result', result, actions }]);
+    schedule(id, duration);
+    return id;
+  }, [schedule]);
 
   const confirm = useCallback((opts) => new Promise((resolve) => {
     resolver.current = resolve;
@@ -56,7 +81,7 @@ export function UIProvider({ children }) {
     return () => window.removeEventListener('stacktrack:update', onUpdate);
   }, [toast]);
 
-  const value = useMemo(() => ({ toast, confirm }), [toast, confirm]);
+  const value = useMemo(() => ({ toast, showResult, confirm }), [toast, showResult, confirm]);
 
   const icons = { success: CheckCircle2, error: AlertCircle, info: Info };
 
@@ -65,6 +90,26 @@ export function UIProvider({ children }) {
       {children}
       <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => {
+          if (t.type === 'result') {
+            const pause = () => schedule(t.id, 0);
+            const resume = (e) => {
+              if (e.type === 'blur' && e.currentTarget.contains(e.relatedTarget)) return;
+              schedule(t.id, 4000);
+            };
+            return (
+              <ResultCard
+                key={t.id}
+                result={t.result}
+                actions={t.actions}
+                onDismiss={() => dismiss(t.id)}
+                onAction={(a) => {
+                  a.onClick();
+                  dismiss(t.id);
+                }}
+                pauseProps={{ onMouseEnter: pause, onMouseLeave: resume, onFocus: pause, onBlur: resume }}
+              />
+            );
+          }
           const Icon = icons[t.type] || Info;
           return (
             <div key={t.id} className={`toast toast-${t.type}`}>
