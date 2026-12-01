@@ -1,5 +1,5 @@
 import { supabase } from '../supabaseClient';
-import { getCaps, getUid, check, AppError } from './core';
+import { getCaps, getUid, check, AppError, NotFoundError } from './core';
 import { createActivity } from './feed';
 import { hasResult, outcomeOf, OUTCOMES } from '../lib/stats';
 import { syncJourneyFromTournament } from './journeyLinks';
@@ -112,7 +112,7 @@ export async function getTournament(id) {
   const uid = await getUid();
   const { data, error } = await supabase.from('tournaments').select('*').eq('id', id).eq('user_id', uid).maybeSingle();
   check(error, "Couldn't load that tournament.");
-  if (!data) throw new AppError("That tournament doesn't exist or isn't yours.");
+  if (!data) throw new NotFoundError('That tournament doesn’t exist or isn’t yours.');
   return data;
 }
 

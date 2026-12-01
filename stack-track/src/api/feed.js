@@ -1,5 +1,5 @@
 import { supabase } from '../supabaseClient';
-import { getCaps, getUid, check, unique, AppError } from './core';
+import { getCaps, getUid, check, unique, AppError, NotFoundError } from './core';
 import { getProfiles, sharesResults } from './profiles';
 import { getFriendIds } from './friends';
 
@@ -159,7 +159,7 @@ export async function getActivity(id) {
     .eq('id', id)
     .maybeSingle();
   check(error, "Couldn't load that post.");
-  if (!data) throw new AppError('That post was deleted or isn’t visible to you.');
+  if (!data) throw new NotFoundError('That post was deleted or isn’t visible to you.');
   const [item] = await hydrate([data], uid);
   return item;
 }

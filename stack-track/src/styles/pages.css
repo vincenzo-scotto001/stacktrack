@@ -399,21 +399,6 @@
 /* Form */
 .form-panel { padding: var(--s-6); }
 @media (max-width: 639px) { .form-panel { padding: var(--s-4); } }
-.quick-fill { display: flex; flex-direction: column; gap: var(--s-2); margin-bottom: var(--s-4); font-size: var(--text-sm); }
-.chip-btn {
-  min-height: 34px;
-  padding: 0 var(--s-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--text-sm);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.chip-btn:hover { border-color: var(--orange); }
 .net-preview {
   display: flex;
   align-items: baseline;
@@ -676,8 +661,20 @@
 }
 .journey-card:hover { border-color: var(--line-strong); color: var(--text); }
 .journey-card { min-width: 0; }
-.journey-card h3 { font-size: var(--text-lg); min-width: 0; }
-.journey-card .tag { flex: none; }
+/* Series names are long ("Seminole Hard Rock Showdown"): wrap to two lines
+   rather than cut the name off; the status tag stays on the first line. */
+.journey-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); }
+.journey-card h3 {
+  font-size: var(--text-lg);
+  min-width: 0;
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.journey-card .tag { flex: none; margin-top: 2px; }
 .journey-dates { font-size: var(--text-sm); margin-top: calc(-1 * var(--s-2)); }
 .journey-foot { display: flex; justify-content: space-between; font-size: var(--text-sm); }
 .journey-foot .num { font-weight: 700; }
@@ -702,6 +699,9 @@
 .journey-figures dd { margin: 0; font-size: var(--text-lg); font-weight: 700; font-stretch: var(--wide); }
 
 .event-row { cursor: pointer; }
+/* Event names carry the detail ("Event #11 $1,700 Main Event Day 1A"):
+   two lines on narrow screens instead of an ellipsis. */
+.event-row .list-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .event-date {
   flex: none;
   width: 44px;
@@ -793,3 +793,22 @@
   .switch { min-height: 44px; }
 }
 
+/* Reduced motion: nothing moves, but nothing goes missing either.
+   Last in the cascade so these keyframes replace the ones above. Things
+   still fade in so arrivals are noticed, and loading still shows life with
+   a slow pulse instead of a spin. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  @keyframes rise { from { opacity: 0; } }
+  @keyframes sheet { from { opacity: 0; } }
+  @keyframes pop { 50% { opacity: 0.6; } }
+  @keyframes spin { 50% { opacity: 0.45; } }
+  @keyframes shimmer { 50% { opacity: 0.6; } }
+  .loader-chip { animation-duration: 1.6s; animation-timing-function: ease-in-out; }
+  .skeleton { background: var(--surface-2); }
+}

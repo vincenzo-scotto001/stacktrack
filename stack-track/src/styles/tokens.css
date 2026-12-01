@@ -26,12 +26,15 @@
   --orange-press: #d96a2f;
   --orange-soft: rgba(237, 123, 63, 0.14);
   --on-orange: #141414;
+  --chip-spot: #f4f4f2;        /* the edge spots on every chip */
 
   /* Money */
   --gain: #45d38e;
   --gain-soft: rgba(69, 211, 142, 0.12);
   --loss: #f2606f;
   --loss-soft: rgba(242, 96, 111, 0.12);
+  --loss-ink: #ffb3bb;         /* text on loss-soft */
+  --on-loss: #1a0507;          /* text on a loss-red fill */
 
   /* Type – one family, two widths */
   --font: 'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

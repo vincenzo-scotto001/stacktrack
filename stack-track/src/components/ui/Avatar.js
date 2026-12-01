@@ -20,10 +20,6 @@ function chipFor(id = '') {
   return CHIPS[h % CHIPS.length];
 }
 
-export function chipColor(id = '') {
-  return chipFor(id).chip;
-}
-
 /** A player avatar drawn as a poker chip with their initials. */
 export default function Avatar({ profile, id, size = 40 }) {
   const { chip, ink } = chipFor(id || profile?.id || '');

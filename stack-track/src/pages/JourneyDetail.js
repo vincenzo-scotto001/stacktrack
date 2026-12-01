@@ -135,7 +135,7 @@ export default function JourneyDetail() {
   }, [journey]);
 
   if (loading && !journey) return <PageLoader />;
-  if (error) return <div className="page page-narrow"><ErrorState error={error} onRetry={reload} /></div>;
+  if (error) return <div className="page page-narrow"><ErrorState error={error} onRetry={reload} back={{ to: '/journeys', label: 'See your journeys' }} /></div>;
 
   const status = journeyStatus(journey);
   const today = todayString();

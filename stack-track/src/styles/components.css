@@ -44,9 +44,9 @@
 
 .btn-danger {
   background: var(--loss);
-  color: #1a0507;
+  color: var(--on-loss);
 }
-.btn-danger:hover:not(:disabled) { background: #f57885; color: #1a0507; }
+.btn-danger:hover:not(:disabled) { background: #f57885; color: var(--on-loss); }
 
 .btn-text {
   min-height: 36px;
@@ -227,7 +227,7 @@ input[type='number'].input { font-variant-numeric: tabular-nums; }
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r-md);
   background: var(--loss-soft);
-  color: #ffb3bb;
+  color: var(--loss-ink);
   font-size: var(--text-sm);
 }
 .form-error svg { flex: none; margin-top: 2px; }
@@ -533,7 +533,7 @@ button.list-row {
   height: var(--size);
   border-radius: 50%;
   background:
-    repeating-conic-gradient(from -7deg, #f4f4f2 0deg 14deg, var(--chip) 14deg 45deg);
+    repeating-conic-gradient(from -7deg, var(--chip-spot) 0deg 14deg, var(--chip) 14deg 45deg);
 }
 .avatar-face {
   display: grid;
@@ -841,22 +841,9 @@ button.list-row {
   padding: var(--s-4);
   border-radius: var(--r-md);
   background: var(--loss-soft);
-  color: #ffb3bb;
+  color: var(--loss-ink);
 }
 .error-state p { flex: 1; min-width: 180px; }
-
-.notice {
-  display: flex;
-  gap: var(--s-3);
-  align-items: flex-start;
-  padding: var(--s-3) var(--s-4);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  color: var(--text-2);
-  font-size: var(--text-sm);
-}
-.notice svg { flex: none; color: var(--orange); margin-top: 2px; }
 
 /* ---------- Data table ---------- */
 .table-wrap { overflow-x: auto; }
@@ -880,8 +867,6 @@ button.list-row {
 }
 .table tr:last-child td { border-bottom: 0; }
 .table .r { text-align: right; }
-.table th.sortable { cursor: pointer; user-select: none; }
-.table th.sortable:hover { color: var(--text); }
 
 /* ---------- Bars (inline breakdown meters) ---------- */
 .meter {

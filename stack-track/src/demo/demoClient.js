@@ -314,6 +314,27 @@ export function createDemoClient() {
     session = null;
   }
 
+  // A new account made with "Create account" starts empty, so the first-run
+  // screens can be tried. The demo database reseeds on every page load, so
+  // put the account back if its session survived a reload.
+  const addPlayer = (user) => {
+    if (db.stacktrackmaster.some((p) => p.id === user.id)) return;
+    const meta = user.user_metadata || {};
+    db.stacktrackmaster.push({
+      id: user.id,
+      email: user.email,
+      first_name: meta.first_name || 'New',
+      last_name: meta.last_name || 'Player',
+      username: meta.username || null,
+      bio: '',
+      home_venue: null,
+      share_results: true,
+      phone_number: '',
+      datetime: new Date().toISOString(),
+    });
+  };
+  if (session && session.user) addPlayer(session.user);
+
   const emit = (event) => listeners.forEach((cb) => cb(event, session));
   const signIn = () => {
     session = {
@@ -343,7 +364,14 @@ export function createDemoClient() {
         return { data: { subscription: { unsubscribe: () => listeners.delete(cb) } } };
       },
       signInWithPassword: async () => signIn(),
-      signUp: async () => signIn(),
+      signUp: async ({ email, options } = {}) => {
+        const user = { id: `u-new-${Date.now().toString(36)}`, email, user_metadata: (options && options.data) || {} };
+        addPlayer(user);
+        session = { access_token: 'demo', user };
+        try { window.localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (e) { /* ignore */ }
+        emit('SIGNED_IN');
+        return { data: { user, session }, error: null };
+      },
       signOut: async () => {
         session = null;
         try { window.localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
