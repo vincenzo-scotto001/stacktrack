@@ -7,8 +7,12 @@
 //                  Backers pay that share of the buy-in and receive that share
 //                  of the winnings, so the player's own result is
 //                  (winnings − buy_in) × (1 − sold).
+//
+// Outcome: every tournament is 'playing' (registered or still in, no result
+// yet), 'busted' or 'cashed'. Only busted and cashed tournaments count in
+// totals, ROI, charts and breakdowns; 'playing' ones wait for a result.
 
-import { parseDay, toDayString, formatDay, formatMonth } from './format';
+import { parseDay, toDayString, formatDay, formatMonth, todayString } from './format';
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const num = (v) => {
@@ -16,8 +20,27 @@ const num = (v) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+export const OUTCOMES = ['playing', 'busted', 'cashed'];
+
+/**
+ * How a tournament ended, or 'playing' if it hasn't yet.
+ * Money always wins: any winnings means it cashed. Rows saved before the
+ * outcome column existed fall back to the old rules, except that a
+ * tournament dated today or later with no result is still being played.
+ * Journey events use their is_completed flag.
+ */
+export function outcomeOf(t, today = todayString()) {
+  if (!t) return 'busted';
+  if (num(t.winnings) > 0) return 'cashed';
+  if (t.outcome === 'playing') return t.place ? 'busted' : 'playing';
+  if (t.outcome === 'busted' || t.outcome === 'cashed') return 'busted';
+  if (t.is_completed === true || t.place) return 'busted';
+  if (t.is_completed === false) return 'playing';
+  return t.date && String(t.date) >= today ? 'playing' : 'busted';
+}
+
 /** Attach derived money fields to a tournament row. */
-export function enrich(t) {
+export function enrich(t, today = todayString()) {
   const buyIn = num(t.buy_in);
   const cash = num(t.winnings);
   const sold = clamp(num(t.action_sold), 0, 100) / 100;
@@ -25,6 +48,7 @@ export function enrich(t) {
   const cost = buyIn * keep;
   const payout = cash * keep;
   const place = t.place ? parseInt(t.place, 10) || null : null;
+  const outcome = outcomeOf(t, today);
   return {
     ...t,
     buyIn,
@@ -35,6 +59,8 @@ export function enrich(t) {
     net: payout - cost,
     cashed: cash > 0,
     place,
+    outcome,
+    counted: outcome !== 'playing',
     day: parseDay(t.date),
   };
 }
@@ -44,8 +70,9 @@ export function netResult(t) {
   return enrich(t).net;
 }
 
-export function hasResult(t) {
-  return num(t.winnings) > 0 || !!t.place;
+/** True once a tournament has ended (busted or cashed). */
+export function hasResult(t, today = todayString()) {
+  return outcomeOf(t, today) !== 'playing';
 }
 
 function byDate(a, b) {
@@ -59,8 +86,24 @@ function byDate(a, b) {
 }
 
 /** Enrich and sort oldest → newest. */
-export function prepare(tournaments) {
-  return (tournaments || []).map(enrich).sort(byDate);
+export function prepare(tournaments, today = todayString()) {
+  return (tournaments || []).map((t) => enrich(t, today)).sort(byDate);
+}
+
+/** Enriched, sorted tournaments that count: busted or cashed. */
+export function settled(tournaments, today = todayString()) {
+  return prepare(tournaments, today).filter((t) => t.counted);
+}
+
+/**
+ * The chip strip: the last n tournaments up to today, oldest first.
+ * 'cash' | 'played' (busted) | 'waiting' (today or earlier, no result yet).
+ */
+export function recentForm(tournaments, n = 20, today = todayString()) {
+  return prepare(tournaments, today)
+    .filter((t) => t.counted || (t.date && String(t.date) <= today))
+    .slice(-n)
+    .map((t) => (!t.counted ? 'waiting' : t.cashed ? 'cash' : 'played'));
 }
 
 const EMPTY_SUMMARY = Object.freeze({
@@ -87,13 +130,23 @@ const EMPTY_SUMMARY = Object.freeze({
   currentStreak: { type: null, length: 0 },
   maxDrawdown: 0,
   soldValue: 0,
+  waiting: 0,
+  upcoming: 0,
 });
 
-/** Every headline number on the stats page, from a list of tournaments. */
-export function summarize(tournaments) {
-  const list = prepare(tournaments);
+/**
+ * Every headline number on the stats page, from a list of tournaments.
+ * Tournaments still being played are left out and reported as `waiting`
+ * (dated today or earlier) or `upcoming` (dated later).
+ */
+export function summarize(tournaments, today = todayString()) {
+  const all = prepare(tournaments, today);
+  const list = all.filter((t) => t.counted);
+  const open = all.filter((t) => !t.counted);
+  const waiting = open.filter((t) => !t.date || String(t.date) <= today).length;
+  const upcoming = open.length - waiting;
   const count = list.length;
-  if (!count) return { ...EMPTY_SUMMARY };
+  if (!count) return { ...EMPTY_SUMMARY, waiting, upcoming };
 
   let volume = 0;
   let cost = 0;
@@ -177,12 +230,14 @@ export function summarize(tournaments) {
     currentStreak: { type: streakType, length: run },
     maxDrawdown,
     soldValue,
+    waiting,
+    upcoming,
   };
 }
 
 /** Running total of net results, one point per tournament (plus a zero start). */
-export function cumulativeSeries(tournaments) {
-  const list = prepare(tournaments);
+export function cumulativeSeries(tournaments, today = todayString()) {
+  const list = settled(tournaments, today);
   let cum = 0;
   const points = [{ index: 0, cum: 0, net: 0, label: 'Start', name: '' }];
   list.forEach((t, i) => {
@@ -211,9 +266,9 @@ function weekStart(d) {
 }
 
 /** Net result grouped by week, month or year, oldest first. */
-export function periodSeries(tournaments, unit = 'month') {
+export function periodSeries(tournaments, unit = 'month', today = todayString()) {
   const groups = new Map();
-  for (const t of prepare(tournaments)) {
+  for (const t of settled(tournaments, today)) {
     if (!t.day) continue;
     let key;
     let label;
@@ -243,9 +298,9 @@ export function periodSeries(tournaments, unit = 'month') {
 }
 
 /** Group tournaments by any key and return per-group results. */
-export function breakdown(tournaments, keyFn, { sortBy = 'count' } = {}) {
+export function breakdown(tournaments, keyFn, { sortBy = 'count', today = todayString() } = {}) {
   const groups = new Map();
-  for (const t of prepare(tournaments)) {
+  for (const t of settled(tournaments, today)) {
     const k = keyFn(t);
     if (k == null || k === '') continue;
     const key = typeof k === 'object' ? k.key : k;

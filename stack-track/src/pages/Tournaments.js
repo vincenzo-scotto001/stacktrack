@@ -49,10 +49,9 @@ export default function Tournaments() {
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
-    const today = todayString();
     return all
       .filter((t) => !term || `${t.tournament_name} ${t.location} ${t.notes || ''}`.toLowerCase().includes(term))
-      .filter((t) => (result === 'cash' ? t.cashed : result === 'nocash' ? !t.cashed && t.date <= today : true))
+      .filter((t) => (result === 'cash' ? t.cashed : result === 'nocash' ? t.counted && !t.cashed : true))
       .filter((t) => !venue || t.location === venue)
       .filter((t) => !year || String(t.date).startsWith(year))
       .sort(SORTS[sort].fn);
@@ -186,6 +185,9 @@ export default function Tournaments() {
               {pluralize(filtered.length, 'tournament')}
               {isFiltered ? ` of ${all.length}` : ''}
               {filtered.length > 0 && <>, <Money value={summary.net} sign /> net</>}
+              {summary.waiting + summary.upcoming > 0 && (
+                <span className="faint"> · {summary.waiting + summary.upcoming} without a result, not counted</span>
+              )}
             </span>
             <span className="row">
               {isFiltered && <button type="button" className="btn-text btn-link" onClick={reset}>Clear filters</button>}

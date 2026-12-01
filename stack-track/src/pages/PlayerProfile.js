@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Lock, MapPin, UserPlus, Check, UserMinus, Pencil } from 'lucide-react';
 import Avatar from '../components/ui/Avatar';
 import Money from '../components/ui/Money';
-import ChipEdge from '../components/ui/ChipEdge';
+import ChipEdge, { ChipEdgeLegend, formLabel } from '../components/ui/ChipEdge';
 import TournamentRow from '../components/TournamentRow';
 import { BankrollChart } from '../components/charts/Charts';
 import { PageLoader, ErrorState } from '../components/ui/States';
@@ -13,7 +13,7 @@ import { useUI } from '../context/UIContext';
 import { getProfile, sharesResults } from '../api/profiles';
 import { getRelationship, sendFriendRequest, acceptFriendRequest, deleteFriendRequest, removeFriend } from '../api/friends';
 import { listTournaments } from '../api/tournaments';
-import { summarize, cumulativeSeries, prepare } from '../lib/stats';
+import { summarize, cumulativeSeries, recentForm } from '../lib/stats';
 import { fullName, money, percent, pluralize } from '../lib/format';
 
 async function loadPlayer(id) {
@@ -35,7 +35,7 @@ export default function PlayerProfile() {
   const tournaments = useMemo(() => data?.tournaments || [], [data]);
   const s = useMemo(() => summarize(tournaments), [tournaments]);
   const points = useMemo(() => cumulativeSeries(tournaments), [tournaments]);
-  const edge = useMemo(() => prepare(tournaments).slice(-20).map((t) => (t.cashed ? 'cash' : 'played')), [tournaments]);
+  const edge = useMemo(() => recentForm(tournaments), [tournaments]);
 
   if (loading && !data) return <PageLoader />;
   if (error) return <div className="page page-narrow"><ErrorState error={error} onRetry={reload} /></div>;
@@ -122,11 +122,8 @@ export default function PlayerProfile() {
               <div className="panel-head"><h2>Bankroll</h2><span className="faint">{pluralize(s.count, 'tournament')}</span></div>
               <BankrollChart points={points} height={240} />
               <div className="result-edge">
-                <ChipEdge segments={edge} label={`Last ${edge.length} tournaments`} />
-                <div className="hero-edge-legend">
-                  <span>Last {edge.length} tournaments</span>
-                  <span><i className="lg-cash" /> Cash <i className="lg-played" /> No cash</span>
-                </div>
+                <ChipEdge segments={edge} label={formLabel(edge)} />
+                <ChipEdgeLegend segments={edge} />
               </div>
             </section>
             <section className="panel panel-flush">

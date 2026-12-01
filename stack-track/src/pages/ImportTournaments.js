@@ -10,7 +10,7 @@ import { importTournamentsFromCsv, downloadText } from '../lib/csv';
 import { netResult } from '../lib/stats';
 import { formatDay, pluralize } from '../lib/format';
 
-const TEMPLATE = 'Tournament Name,Date,Location,Buy-in ($),Action Sold (%),Place,Winnings ($)\nDaily $150 Deepstack,2026-03-14,Borgata,150,0,,0\nFall Open $600 NLH,2026-03-15,Borgata,600,25,14,4200\n';
+const TEMPLATE = 'Tournament Name,Date,Location,Buy-in ($),Action Sold (%),Place,Winnings ($),Result\nDaily $150 Deepstack,2026-03-14,Borgata,150,0,,0,Busted\nFall Open $600 NLH,2026-03-15,Borgata,600,25,14,4200,Cashed\n';
 
 const keyOf = (t) => `${String(t.tournament_name).trim().toLowerCase()}|${t.date}|${Number(t.buy_in)}`;
 
@@ -68,7 +68,7 @@ export default function ImportTournaments() {
       >
         <FileUp size={28} aria-hidden="true" />
         <p><strong>{fileName || 'Drop a CSV file here'}</strong></p>
-        <p className="muted">Needs columns for tournament name, date and buy-in. Venue, action sold, place and winnings are picked up if present.</p>
+        <p className="muted">Needs columns for tournament name, date and buy-in. Venue, action sold, place, winnings and result (Busted, Cashed or Still playing) are picked up if present.</p>
         <div className="row wrap">
           <button type="button" className="btn btn-primary" onClick={() => fileRef.current.click()}>Choose file</button>
           <button type="button" className="btn btn-ghost" onClick={() => downloadText('stacktrack-template.csv', TEMPLATE)}>
@@ -121,7 +121,7 @@ export default function ImportTournaments() {
                         <td>{r.tournament_name}<div className="faint">{r.location}</div></td>
                         <td className="num">{formatDay(r.date)}</td>
                         <td className="r"><Money value={r.buy_in} /></td>
-                        <td className="r"><Money value={netResult(r)} sign /></td>
+                        <td className="r">{r.outcome === 'playing' ? <span className="faint">Still playing</span> : <Money value={netResult(r)} sign />}</td>
                       </tr>
                     ))}
                   </tbody>

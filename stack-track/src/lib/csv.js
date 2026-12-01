@@ -1,7 +1,19 @@
 // CSV export and import for tournaments.
 
-import { netResult } from './stats';
+import { netResult, outcomeOf } from './stats';
 import { parseDay, toDayString } from './format';
+
+const OUTCOME_LABELS = { playing: 'Still playing', busted: 'Busted', cashed: 'Cashed' };
+
+/** Read a Result cell ("Busted", "cashed", "still playing", "ITM"…). Unknown → null. */
+export function parseOutcome(value) {
+  const v = String(value || '').trim().toLowerCase();
+  if (!v) return null;
+  if (/^(cash|itm|in the money|won|win)/.test(v)) return 'cashed';
+  if (/^(bust|out|no cash|lost|loss)/.test(v)) return 'busted';
+  if (/^(still|playing|registered|in progress|pending|upcoming|live)/.test(v)) return 'playing';
+  return null;
+}
 
 const EXPORT_COLUMNS = [
   ['Tournament Name', (t) => t.tournament_name],
@@ -13,7 +25,8 @@ const EXPORT_COLUMNS = [
   ['Entries', (t) => t.entries ?? ''],
   ['Place', (t) => t.place ?? ''],
   ['Winnings ($)', (t) => t.winnings ?? 0],
-  ['Net Result ($)', (t) => Math.round(netResult(t) * 100) / 100],
+  ['Result', (t) => OUTCOME_LABELS[outcomeOf(t)]],
+  ['Net Result ($)', (t) => (outcomeOf(t) === 'playing' ? '' : Math.round(netResult(t) * 100) / 100)],
   ['Notes', (t) => t.notes || ''],
 ];
 
@@ -92,6 +105,7 @@ const FIELD_ALIASES = {
   entries: ['entries', 'field', 'field size', 'players'],
   place: ['place', 'finish', 'position'],
   winnings: ['winnings', 'cash', 'payout', 'prize', 'won'],
+  outcome: ['result', 'outcome', 'status'],
   notes: ['notes', 'note', 'comments'],
 };
 
@@ -155,7 +169,7 @@ export function importTournamentsFromCsv(text) {
       return errors.push(`Row ${line}: winnings, action sold, place and entries must be numbers.`);
     }
 
-    rows.push({
+    const row = {
       tournament_name: raw.tournament_name,
       date: toDayString(day),
       location: raw.location || '',
@@ -166,7 +180,11 @@ export function importTournamentsFromCsv(text) {
       game_type: raw.game_type || null,
       entries: entries ? Math.round(entries) : null,
       notes: raw.notes || null,
-    });
+    };
+    // Without a Result column, a past row with no cash is a bust and a row
+    // dated today or later is still being played.
+    row.outcome = outcomeOf({ ...row, outcome: parseOutcome(raw.outcome) });
+    rows.push(row);
     return null;
   });
 

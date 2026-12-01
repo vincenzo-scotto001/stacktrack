@@ -7,10 +7,12 @@ import {
   buyInBucket,
   filterByRange,
   hasResult,
+  outcomeOf,
+  recentForm,
 } from './stats';
 import { money, ordinal, parseDay, toDayString, compactMoney, percent } from './format';
 import {
-  parseCsv, importTournamentsFromCsv, tournamentsToCsv, importScheduleFromCsv, parseTime, parseAmount, parseWeekday,
+  parseCsv, importTournamentsFromCsv, tournamentsToCsv, importScheduleFromCsv, parseTime, parseAmount, parseWeekday, parseOutcome,
 } from './csv';
 
 const T = (o) => ({ id: Math.random().toString(36).slice(2), tournament_name: 'Event', location: 'Venue', action_sold: 0, winnings: 0, place: null, ...o });
@@ -34,9 +36,64 @@ describe('enrich / net result', () => {
   });
 
   test('hasResult', () => {
-    expect(hasResult({ winnings: 0, place: null })).toBe(false);
+    expect(hasResult({ winnings: 0, place: null, outcome: 'playing' })).toBe(false);
+    expect(hasResult({ winnings: 0, place: null, date: '2026-11-30' }, '2026-11-29')).toBe(false);
     expect(hasResult({ winnings: 10 })).toBe(true);
     expect(hasResult({ place: 120 })).toBe(true);
+  });
+});
+
+describe('outcomes', () => {
+  const today = '2026-11-29';
+
+  test('money wins, explicit outcomes are kept', () => {
+    expect(outcomeOf({ winnings: 500, outcome: 'busted' }, today)).toBe('cashed');
+    expect(outcomeOf({ winnings: 0, outcome: 'playing', date: '2026-01-01' }, today)).toBe('playing');
+    expect(outcomeOf({ winnings: 0, outcome: 'busted', date: '2026-12-01' }, today)).toBe('busted');
+    expect(outcomeOf({ winnings: 0, outcome: 'cashed' }, today)).toBe('busted');
+    expect(outcomeOf({ outcome: 'playing', place: 40 }, today)).toBe('busted');
+  });
+
+  test('rows saved before outcomes existed', () => {
+    expect(outcomeOf({ date: '2026-11-28' }, today)).toBe('busted');
+    expect(outcomeOf({ date: today }, today)).toBe('playing');
+    expect(outcomeOf({ date: '2026-12-03' }, today)).toBe('playing');
+    expect(outcomeOf({ date: '2026-12-03', place: 9 }, today)).toBe('busted');
+  });
+
+  test('journey events use is_completed', () => {
+    expect(outcomeOf({ date: today, is_completed: true }, today)).toBe('busted');
+    expect(outcomeOf({ date: '2026-01-01', is_completed: false }, today)).toBe('playing');
+  });
+
+  const list = [
+    T({ date: '2026-11-20', buy_in: 100, winnings: 400, place: 3, outcome: 'cashed' }),
+    T({ date: '2026-11-21', buy_in: 200, outcome: 'busted' }),
+    T({ date: '2026-11-28', buy_in: 1100, outcome: 'playing' }),
+    T({ date: '2026-11-30', buy_in: 250, outcome: 'playing' }),
+  ];
+
+  test('totals leave out tournaments still being played', () => {
+    const s = summarize(list, today);
+    expect(s.count).toBe(2);
+    expect(s.net).toBe(100);
+    expect(s.itm).toBe(50);
+    expect(s.waiting).toBe(1);
+    expect(s.upcoming).toBe(1);
+    expect(summarize([list[2]], today)).toMatchObject({ count: 0, net: 0, waiting: 1, upcoming: 0 });
+  });
+
+  test('charts and breakdowns leave them out too', () => {
+    const series = cumulativeSeries(list, today);
+    expect(series).toHaveLength(3);
+    expect(series[series.length - 1].cum).toBe(100);
+    const rows = breakdown(list, (t) => t.location, { today });
+    expect(rows[0]).toMatchObject({ count: 2, cashes: 1, itm: 50 });
+  });
+
+  test('recent form marks waiting results and skips upcoming ones', () => {
+    expect(recentForm(list, 20, today)).toEqual(['cash', 'played', 'waiting']);
+    expect(recentForm(list, 2, today)).toEqual(['played', 'waiting']);
   });
 });
 
@@ -188,6 +245,20 @@ describe('csv', () => {
     const { rows, errors } = importTournamentsFromCsv('Name,Venue\nA,B');
     expect(rows).toHaveLength(0);
     expect(errors[0]).toMatch(/Date, Buy-in/);
+  });
+
+  test('results round trip and are worked out when the column is missing', () => {
+    const csv = tournamentsToCsv([
+      { tournament_name: 'Bust', date: '2026-02-01', buy_in: 100, place: null, winnings: 0, outcome: 'busted' },
+      { tournament_name: 'Later', date: '2099-02-01', buy_in: 100, place: null, winnings: 0, outcome: 'playing' },
+    ]);
+    expect(csv.split('\n')[0]).toMatch(/,Result,/);
+    expect(importTournamentsFromCsv(csv).rows.map((r) => r.outcome)).toEqual(['busted', 'playing']);
+    const loose = importTournamentsFromCsv('Name,Date,Buy-in,Winnings,Status\nA,2026-01-01,100,0,\nB,2099-01-01,100,0,\nC,2026-01-02,100,250,\nD,2026-01-03,100,0,still playing');
+    expect(loose.rows.map((r) => r.outcome)).toEqual(['busted', 'playing', 'cashed', 'playing']);
+    expect(parseOutcome('ITM')).toBe('cashed');
+    expect(parseOutcome('No cash')).toBe('busted');
+    expect(parseOutcome('maybe')).toBeNull();
   });
 
   test('reports bad rows without dropping good ones', () => {

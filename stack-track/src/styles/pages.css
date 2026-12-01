@@ -86,6 +86,7 @@
 }
 .lg-cash { background: var(--orange); }
 .lg-played { background: var(--text-3); }
+.lg-waiting { box-sizing: border-box; border: 1.5px dashed var(--orange); }
 .hero-recent { list-style: none; padding: 0; margin: var(--s-2) 0 0; }
 .hero-recent li {
   display: flex;
@@ -276,8 +277,38 @@
   border-radius: var(--r-md);
 }
 .pending-item > svg { color: var(--orange); flex: none; }
+.pending-item .grow { min-width: 0; }
 .pending-item strong { display: block; }
 .pending-item .muted { display: block; font-size: var(--text-sm); }
+.pending-actions { display: flex; gap: var(--s-2); flex: none; }
+@media (max-width: 639px) {
+  .pending-item { flex-wrap: wrap; }
+  .pending-item .grow { flex: 1 1 calc(100% - 40px); }
+  .pending-actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+}
+
+/* "Not counted yet: 1 waiting for a result" under the headline total */
+.result-note {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.dot-waiting {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--orange);
+}
+.stats-note { margin: 0; font-size: var(--text-sm); }
 .dash-grid { margin-top: var(--s-5); }
 .feed-compact { display: grid; gap: var(--s-4); }
 

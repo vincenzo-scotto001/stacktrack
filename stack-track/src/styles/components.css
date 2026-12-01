@@ -232,6 +232,26 @@ input[type='number'].input { font-variant-numeric: tabular-nums; }
 }
 .form-error svg { flex: none; margin-top: 2px; }
 
+/* An error that belongs to one field, shown right under it */
+.field-error {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+  color: var(--loss);
+  font-size: var(--text-sm);
+}
+.field-error svg { flex: none; margin-top: 3px; }
+.input[aria-invalid='true'],
+.input[aria-invalid='true']:focus,
+.select[aria-invalid='true'] { border-color: var(--loss); }
+
+/* How did it go? Still playing / Busted / Cashed */
+.outcome-control { margin-top: var(--s-3); }
+.outcome-control + .field-error { margin-top: var(--s-2); }
+.outcome-note { margin: var(--s-3) 0 0; }
+.outcome-fields { margin-top: var(--s-4); }
+
 .form-actions {
   display: flex;
   gap: var(--s-3);
@@ -468,6 +488,7 @@ button.list-row {
 }
 .chip-edge-seg.is-played { background: var(--text-3); }
 .chip-edge-seg.is-cash { background: var(--orange); }
+.chip-edge-seg.is-waiting { background: transparent; border: 1.5px dashed var(--orange); }
 
 /* ---------- Segmented ---------- */
 .segmented {
@@ -502,6 +523,25 @@ button.list-row {
 .segmented button.is-active,
 .segmented a.is-active { background: var(--surface-3); color: var(--text); }
 .segmented-sm button { min-height: 30px; padding: 0 var(--s-3); font-size: var(--text-xs); }
+.segmented-block {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+}
+.segmented-block button {
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--s-2);
+  border: 1px solid transparent;
+  font-size: var(--text-md);
+}
+.segmented-block button.is-active {
+  background: var(--orange-soft);
+  border-color: var(--orange);
+  color: var(--orange);
+}
+.segmented[aria-invalid='true'] { border-color: var(--loss); }
 .segmented a { text-decoration: none; }
 .seg-badge {
   min-width: 18px;
