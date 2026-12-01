@@ -29,7 +29,7 @@ export default function Feed() {
 
   return (
     <div className="page page-narrow">
-      <PageHeader title="Social" />
+      <PageHeader title="Feed" />
       <SectionTabs tabs={SOCIAL_TABS} label="Social" />
 
       {error && <ErrorState error={error} onRetry={reload} />}

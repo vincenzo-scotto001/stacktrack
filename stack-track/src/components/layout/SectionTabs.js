@@ -1,7 +1,10 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 
-/** Tabs that switch between sibling pages (e.g. Feed / Friends / Leaderboard). */
+/**
+ * Tabs that switch between sibling pages (e.g. Feed / Friends / Leaderboard).
+ * Phones and tablets only: on desktop the sidebar already lists every page.
+ */
 export default function SectionTabs({ tabs, label }) {
   return (
     <nav className="segmented section-tabs" aria-label={label}>
@@ -16,7 +19,7 @@ export default function SectionTabs({ tabs, label }) {
 }
 
 export const TRACK_TABS = [
-  { to: '/tournaments', label: 'Played', end: true },
+  { to: '/tournaments', label: 'Tournaments', end: true },
   { to: '/journeys', label: 'Journeys' },
 ];
 

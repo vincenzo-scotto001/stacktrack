@@ -413,3 +413,32 @@ describe('catalog suggestions', () => {
       .toMatchObject({ date: '2026-11-14', catalog_event_id: null, game_type: 'NLH' });
   });
 });
+
+describe('journey events for Add tournament', () => {
+  const { openJourneyEvents, matchJourneyEvent, openEventsTitle } = require('./journeys');
+  const today = '2026-11-29';
+  const ev = (id, date, extra = {}) => ({ id, tournament_name: `Event ${id}`, date, location: 'Seminole Hard Rock', is_completed: false, tournament_id: null, ...extra });
+  const journeys = [
+    { id: 'j1', name: 'Seminole Showdown', events: [
+      ev('a', '2026-11-27'), ev('b', '2026-11-30'), ev('c', '2026-11-29'), ev('d', '2026-11-28'),
+      ev('e', '2026-12-03'), ev('f', '2026-11-29', { is_completed: true }), ev('g', '2026-11-29', { tournament_id: 't1' }),
+      ev('h', '2026-11-20'),
+    ] },
+  ];
+
+  test('open events: today, recent days, then tomorrow; never played or linked ones', () => {
+    expect(openJourneyEvents(journeys, today, { limit: 10 }).map((x) => x.event.id)).toEqual(['c', 'd', 'b', 'a']);
+    expect(openJourneyEvents(journeys, today).map((x) => x.event.id)).toEqual(['c', 'd', 'b']);
+    expect(openJourneyEvents([], today)).toEqual([]);
+  });
+
+  test('a picked suggestion finds its journey event', () => {
+    const open = openJourneyEvents(journeys, today, { limit: 10 });
+    expect(matchJourneyEvent({ name: 'event  B', event_date: '2026-11-30' }, open).event.id).toBe('b');
+    expect(matchJourneyEvent({ name: 'Event B', event_date: '2026-12-01' }, open)).toBeNull();
+    expect(matchJourneyEvent({ source: 'history', name: 'Event D', venue: 'Seminole Hard Rock' }, open).event.id).toBe('d');
+    expect(matchJourneyEvent({ source: 'history', name: 'Event D', venue: 'Borgata' }, open)).toBeNull();
+    expect(openEventsTitle(open)).toBe('Next in Seminole Showdown');
+    expect(openEventsTitle([...open, { event: ev('z', today), journey: { name: 'WSOP' } }])).toBe('From your journeys');
+  });
+});

@@ -324,7 +324,18 @@ export function seedDatabase(now) {
     ['Event #20 $400 Closer', 400, 9, false],
   ];
   shrEvents.forEach(([name, buy, offset, done, place, win], i) => {
-    db.journey_tournaments.push({ id: `jt-s${i}`, journey_id: 'j-shr', tournament_name: name, date: dayStr(daysAgo(now, -offset)), location: 'Seminole Hard Rock', buy_in: buy, action_sold: buy >= 1700 ? 30 : 0, notes: buy >= 1700 ? '30% sold to Maya' : '', is_completed: !!done, place: place || null, winnings: win || 0, tournament_id: null });
+    const date = dayStr(daysAgo(now, -offset));
+    // Played events are in the tracker too, linked to their journey event.
+    let tournamentId = null;
+    if (done) {
+      tournamentId = `t-jt-s${i}`;
+      db.tournaments.push({
+        id: tournamentId, user_id: 'u-me', tournament_name: name, date, location: 'Seminole Hard Rock', buy_in: buy,
+        action_sold: 0, place: place || null, winnings: win || 0, outcome: win ? 'cashed' : 'busted',
+        entries: null, game_type: 'NLH', notes: null, created_at: daysAgo(now, -offset).toISOString(),
+      });
+    }
+    db.journey_tournaments.push({ id: `jt-s${i}`, journey_id: 'j-shr', tournament_name: name, date, location: 'Seminole Hard Rock', buy_in: buy, action_sold: buy >= 1700 ? 30 : 0, notes: buy >= 1700 ? 'Backed by Maya' : '', is_completed: !!done, place: place || null, winnings: win || 0, tournament_id: tournamentId });
   });
   db.journeys.forEach((j) => {
     j.total_buy_ins = db.journey_tournaments.filter((t) => t.journey_id === j.id).reduce((s, t) => s + t.buy_in, 0);

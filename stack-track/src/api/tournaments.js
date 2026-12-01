@@ -2,6 +2,7 @@ import { supabase } from '../supabaseClient';
 import { getCaps, getUid, check, AppError } from './core';
 import { createActivity } from './feed';
 import { hasResult, outcomeOf, OUTCOMES } from '../lib/stats';
+import { syncJourneyFromTournament } from './journeyLinks';
 
 const BASE_FIELDS = ['tournament_name', 'date', 'location', 'buy_in', 'action_sold', 'place', 'winnings'];
 const EXTRA_FIELDS = ['entries', 'game_type', 'notes'];
@@ -132,7 +133,11 @@ export async function createTournament(values, { postToFeed = true } = {}) {
   return data;
 }
 
-export async function updateTournament(id, values, previous) {
+/**
+ * Save changes to a tournament. A tournament logged from a journey event
+ * updates that event too, unless the change came from the journey itself.
+ */
+export async function updateTournament(id, values, previous, { fromJourney = false } = {}) {
   const uid = await getUid();
   const row = pick(toRow(values));
   const { data, error } = await supabase
@@ -145,7 +150,19 @@ export async function updateTournament(id, values, previous) {
   check(error, "Couldn't save your changes.");
   clearTournamentCache();
   await postResultOnce(previous, data);
+  if (!fromJourney) await keepJourneyInStep(data);
   return data;
+}
+
+// The tournament is saved either way; a journey that falls behind can be
+// fixed from the journey page, so don't fail the save over it.
+async function keepJourneyInStep(row) {
+  try {
+    await syncJourneyFromTournament(row);
+  } catch (e) {
+    // eslint-disable-next-line no-console
+    console.error(e);
+  }
 }
 
 // Adding a result to a shared registration posts the result once. If the
@@ -184,6 +201,7 @@ export async function setTournamentOutcome(t, outcome) {
   check(error, "Couldn't save the result.");
   clearTournamentCache();
   await postResultOnce(t, data);
+  await keepJourneyInStep(data);
   return data;
 }
 

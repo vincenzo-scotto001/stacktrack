@@ -25,14 +25,17 @@ function Tag({ s }) {
  * tournaments other players log), grouped by series.
  *
  * Desktop: a dropdown that opens when you type (or press ↓), never just
- * because the field got focus. Phones: the field opens a full-height search.
+ * because the field got focus. Phones: tapping the field opens a full-height
+ * search; focus alone (a dialog opening, say) never does. startOpen opens it
+ * on phones as soon as the field appears (Change on a picked tournament).
  * Enter takes the highlighted row, which is the top match while typing.
  *
  * onPick(entry) when a suggestion is chosen; onCreate(name) when the player
- * keeps what they typed as a new tournament.
+ * keeps what they typed as a new tournament. badgeFor(entry) can return a
+ * short label ("In your journey") to flag a row.
  */
 export default function TournamentPicker({
-  id, value, onChange, onPick, onCreate, date, placeholder, autoFocus, required, describedBy, invalid,
+  id, value, onChange, onPick, onCreate, badgeFor, date, placeholder, autoFocus, required, describedBy, invalid, startOpen,
 }) {
   const listId = useId();
   const narrow = useMediaQuery(NARROW);
@@ -54,6 +57,12 @@ export default function TournamentPicker({
   const sheet = open && narrow;
 
   useEffect(() => () => clearTimeout(blurTimer.current), []);
+
+  useEffect(() => {
+    if (startOpen && narrow) setOpen(true);
+    // Only when the field first appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // The full-height search owns the screen: stop the page behind it scrolling.
   useEffect(() => {
@@ -231,7 +240,6 @@ export default function TournamentPicker({
           onFocus={() => {
             clearTimeout(blurTimer.current);
             getMyHistory().then(setHistory).catch(() => {});
-            if (narrow) setOpen(true);
           }}
           onClick={() => {
             if (narrow && !open) setOpen(true);
@@ -279,7 +287,9 @@ export default function TournamentPicker({
                                   </span>
                                 )}
                               </span>
-                              {s.source !== 'official' && <Tag s={s} />}
+                              {badgeFor && badgeFor(s)
+                                ? <span className="tag tag-orange">{badgeFor(s)}</span>
+                                : s.source !== 'official' && <Tag s={s} />}
                             </div>
                           );
                         })}

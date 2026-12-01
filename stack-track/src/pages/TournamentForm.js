@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlertCircle, Trash2, BadgeCheck, History, Users, Pencil } from 'lucide-react';
+import { AlertCircle, Trash2, BadgeCheck, History, Users, Pencil, Route as RouteIcon } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader';
 import Segmented from '../components/ui/Segmented';
 import { PageLoader, ErrorState } from '../components/ui/States';
@@ -8,6 +8,9 @@ import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
 import useAsync from '../hooks/useAsync';
 import { listTournaments, createTournament, updateTournament, deleteTournaments } from '../api/tournaments';
+import { listJourneys } from '../api/journeys';
+import { linkJourneyEvent } from '../api/journeyLinks';
+import { openJourneyEvents, matchJourneyEvent, openEventsTitle } from '../lib/journeys';
 import { enrich, outcomeOf } from '../lib/stats';
 import TournamentPicker from '../components/TournamentPicker';
 import { fillFromSuggestion, historySuggestions, relativeDay, formatTime } from '../lib/catalog';
@@ -76,6 +79,9 @@ function PickSource({ s }) {
   if (s.source === 'history') {
     return <><History size={15} aria-hidden="true" /> You’ve played this {s.count > 1 ? `${s.count} times` : 'before'}</>;
   }
+  if (s.source === 'journey') {
+    return <><RouteIcon size={15} aria-hidden="true" /> In your journey: {s.journey_name}</>;
+  }
   const players = s.mine ? 'you’ve played it' : pluralize(s.player_count || 0, 'player');
   return <><Users size={15} aria-hidden="true" /> In the StackTrack catalog · {players}</>;
 }
@@ -98,12 +104,17 @@ export default function TournamentForm() {
   const { caps } = useAuth();
   const { toast, confirm } = useUI();
   const history = useAsync(() => listTournaments(), []);
+  const journeys = useAsync(() => (!editing && caps.journeyLinks ? listJourneys() : Promise.resolve([])), [editing, caps.journeyLinks]);
   const narrow = useMediaQuery('(max-width: 639px)');
   const [values, setValues] = useState(emptyValues);
   const [outcome, setOutcome] = useState(() => defaultOutcome(sessionDay()));
   const [outcomeChosen, setOutcomeChosen] = useState(false);
   const [picked, setPicked] = useState(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // The journey event this tournament is being logged for, if any: { event, journey }.
+  const [journeyEvent, setJourneyEvent] = useState(null);
+  // Change on a picked tournament reopens the search (phones) once the field is back.
+  const [searchAgain, setSearchAgain] = useState(false);
   const [original, setOriginal] = useState(null);
   const [share, setShare] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -115,6 +126,10 @@ export default function TournamentForm() {
   const outcomeRef = useRef(null);
 
   const list = useMemo(() => history.data || [], [history.data]);
+
+  useEffect(() => {
+    if (searchAgain) setSearchAgain(false);
+  }, [searchAgain]);
 
   // Result fields only exist once their outcome is shown, so focus after render.
   useEffect(() => {
@@ -150,6 +165,7 @@ export default function TournamentForm() {
 
   const venues = useMemo(() => [...new Set(list.map((t) => t.location).filter(Boolean))], [list]);
   const regulars = useMemo(() => historySuggestions(list, '', 4), [list]);
+  const openEvents = useMemo(() => openJourneyEvents(journeys.data || [], todayString()), [journeys.data]);
   const ended = outcome === 'busted' || outcome === 'cashed';
   const preview = enrich({ ...values, winnings: outcome === 'cashed' ? values.winnings : 0, outcome });
 
@@ -180,27 +196,53 @@ export default function TournamentForm() {
     clearError('place');
   };
 
-  const pickSuggestion = (sugg) => {
-    const next = { ...values, ...fillFromSuggestion(sugg, values) };
-    setValues(next);
-    setPicked(sugg);
+  // Everything about the tournament is filled; the result is what's left.
+  const afterPick = (next) => {
     setDetailsOpen(false);
     clearError('tournament_name');
     const nextOutcome = outcomeChosen ? outcome : defaultOutcome(next.date);
     if (!outcomeChosen) setOutcome(nextOutcome);
-    // Everything about the tournament is filled; the result is what's left.
     setFocusTarget(nextOutcome === 'busted' || nextOutcome === 'cashed' ? 'place' : 'outcome');
+  };
+
+  const pickSuggestion = (sugg) => {
+    const next = { ...values, ...fillFromSuggestion(sugg, values) };
+    setValues(next);
+    setPicked(sugg);
+    // Picking an event that's in a live journey logs it for that journey.
+    setJourneyEvent(matchJourneyEvent(sugg, openEvents));
+    afterPick(next);
+  };
+
+  const pickJourneyEvent = (item) => {
+    const e = item.event;
+    const next = {
+      ...values,
+      tournament_name: e.tournament_name,
+      date: e.date,
+      location: e.location || '',
+      buy_in: e.buy_in != null ? String(e.buy_in) : values.buy_in,
+      action_sold: Number(e.action_sold) ? String(e.action_sold) : values.action_sold,
+      catalog_event_id: null,
+    };
+    setValues(next);
+    setPicked({ source: 'journey', key: `j:${e.id}`, name: e.tournament_name, journey_name: item.journey.name });
+    setJourneyEvent(item);
+    afterPick(next);
   };
 
   // Kept what they typed as a new tournament: the venue is usually next.
   const createNew = (name) => {
     update('tournament_name', name);
+    setJourneyEvent(null);
     setFocusTarget('location');
   };
 
   // Back to searching, starting from the picked name.
   const changePick = () => {
     setPicked(null);
+    setJourneyEvent(null);
+    setSearchAgain(true);
     setDetailsOpen(false);
     setValues((v) => ({ ...v, catalog_event_id: null }));
     setFocusTarget('tournament_name');
@@ -233,8 +275,17 @@ export default function TournamentForm() {
         toast('Changes saved.');
         navigate('/tournaments');
       } else {
-        await createTournament(payload, { postToFeed: share });
-        toast('Tournament saved.', { action: { label: 'Add another', onClick: () => navigate('/tournaments/new') } });
+        const created = await createTournament(payload, { postToFeed: share });
+        let message = 'Tournament saved.';
+        if (journeyEvent) {
+          try {
+            await linkJourneyEvent(journeyEvent.event.id, created);
+            message = `Saved to your tournaments and ${journeyEvent.journey.name}.`;
+          } catch (linkErr) {
+            toast(linkErr.message, { type: 'error' });
+          }
+        }
+        toast(message, { action: { label: 'Add another', onClick: () => navigate('/tournaments/new') } });
         navigate('/tournaments');
       }
     } catch (err) {
@@ -273,7 +324,9 @@ export default function TournamentForm() {
   }
 
   const err = (k) => fieldErrors[k];
-  const showRegulars = !editing && !picked && !values.tournament_name.trim() && regulars.length > 0;
+  const choosing = !editing && !picked && !values.tournament_name.trim();
+  const showJourney = choosing && openEvents.length > 0;
+  const showRegulars = choosing && regulars.length > 0;
   // A picked tournament fills date, venue and buy-in; keep them tucked away
   // unless something there needs fixing.
   const detailsCollapsed = !!picked && !detailsOpen && values.buy_in !== '' && !!values.date
@@ -301,6 +354,22 @@ export default function TournamentForm() {
         <section className="form-section">
           <h2 className="form-section-title">The tournament</h2>
           <div className="form-grid">
+            {showJourney && (
+              <div className="field span-2">
+                <span className="field-label" id="journey-picks-label">{openEventsTitle(openEvents)}</span>
+                <div className="quick-picks" role="group" aria-labelledby="journey-picks-label">
+                  {openEvents.map((item) => (
+                    <button key={item.event.id} type="button" className="quick-pick quick-pick-journey" onClick={() => pickJourneyEvent(item)}>
+                      <span className="quick-pick-name">{item.event.tournament_name}</span>
+                      <span className="quick-pick-meta">
+                        {[relativeDay(item.event.date, todayString()), item.event.location, money(item.event.buy_in)].filter(Boolean).join(' · ')}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {showRegulars && (
               <div className="field span-2">
                 <span className="field-label" id="regulars-label">Your regulars</span>
@@ -328,6 +397,11 @@ export default function TournamentForm() {
                       <PickSource s={picked} />
                       {picked.guarantee ? ` · ${money(picked.guarantee)} guaranteed` : ''}
                     </span>
+                    {journeyEvent && picked.source !== 'journey' && (
+                      <span className="picked-card-source">
+                        <RouteIcon size={15} aria-hidden="true" /> Also updates your journey: {journeyEvent.journey.name}
+                      </span>
+                    )}
                     <span className="picked-card-meta">
                       {[
                         `${relativeDay(values.date, todayString())}${picked.start_time ? `, ${formatTime(picked.start_time)}` : ''}`,
@@ -353,17 +427,19 @@ export default function TournamentForm() {
               </div>
             ) : (
               <div className="field span-2">
-                <label htmlFor="tournament_name">{showRegulars ? 'Or find it' : 'Name'}</label>
+                <label htmlFor="tournament_name">{showRegulars || showJourney ? 'Or find it' : 'Name'}</label>
                 <TournamentPicker
                   id="tournament_name"
                   value={values.tournament_name}
                   onChange={(name) => update('tournament_name', name)}
                   onPick={pickSuggestion}
                   onCreate={createNew}
+                  badgeFor={openEvents.length ? (s) => (matchJourneyEvent(s, openEvents) ? 'In your journey' : null) : undefined}
                   date={values.date}
                   placeholder="Search venue, series or event"
                   required
                   autoFocus={!editing && !narrow}
+                  startOpen={searchAgain}
                   invalid={!!err('tournament_name')}
                   describedBy={err('tournament_name') ? 'tournament_name-error' : undefined}
                 />

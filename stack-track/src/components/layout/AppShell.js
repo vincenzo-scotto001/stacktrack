@@ -113,7 +113,7 @@ export default function AppShell() {
               {unread > 0 && <span className="badge-dot">{unread > 9 ? '9+' : unread}</span>}
             </Link>
           )}
-          <Link to="/settings" className="topbar-me" aria-label="Profile and settings">
+          <Link to={`/players/${user.id}`} className="topbar-me" aria-label="Your profile">
             <Avatar profile={profile} size={32} />
           </Link>
         </div>
@@ -130,7 +130,7 @@ export default function AppShell() {
         </NavLink>
         <NavLink to="/tournaments" className={() => `tab ${inTrack ? 'active' : ''}`}>
           <Trophy size={22} aria-hidden="true" />
-          Results
+          Tournaments
         </NavLink>
         <Link to="/tournaments/new" className="tab-add" aria-label="Add tournament">
           <span><Plus size={26} strokeWidth={2.5} /></span>

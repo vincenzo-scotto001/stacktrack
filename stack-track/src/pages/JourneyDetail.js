@@ -231,7 +231,7 @@ export default function JourneyDetail() {
                     {e.is_completed ? (
                       <>
                         <Money value={r.net} sign />
-                        <small>{r.cashed ? (e.place ? ordinal(e.place) : 'Cashed') : 'No cash'}</small>
+                        <small>{e.place ? ordinal(e.place) : r.cashed ? 'Cashed' : 'Busted'}</small>
                       </>
                     ) : due ? (
                       <span className="tag tag-orange">Add result</span>
@@ -247,7 +247,7 @@ export default function JourneyDetail() {
       </section>
       <p className="faint fine-print">
         {caps.journeyLinks
-          ? 'Each event you mark as played is added to your tournaments and stats right away.'
+          ? 'Played events go into your tournaments and stats right away, and a tournament you log from Add tournament updates its event here.'
           : 'When every event is marked as played, the journey is added to your tournaments and stats.'}
       </p>
 

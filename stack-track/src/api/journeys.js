@@ -1,7 +1,7 @@
 import { supabase } from '../supabaseClient';
 import { getCaps, getUid, check, AppError } from './core';
 import { createActivity } from './feed';
-import { createTournament, updateTournament, deleteTournaments, importTournaments } from './tournaments';
+import { createTournament, updateTournament, importTournaments } from './tournaments';
 import { summarize } from '../lib/stats';
 
 const EVENT_FIELDS = ['tournament_name', 'date', 'location', 'buy_in', 'action_sold', 'notes', 'is_completed', 'place', 'winnings'];
@@ -123,6 +123,7 @@ export async function deleteJourney(id) {
   check(error, "Couldn't delete the journey.");
 }
 
+// A tournament row for a journey event. Events not played yet stay 'playing'.
 function trackerValues(e) {
   return {
     tournament_name: e.tournament_name,
@@ -133,8 +134,7 @@ function trackerValues(e) {
     place: e.place,
     winnings: e.winnings,
     notes: e.notes,
-    // Only played events reach the tracker, so they're never 'playing'.
-    outcome: Number(e.winnings) > 0 ? 'cashed' : 'busted',
+    outcome: !e.is_completed ? 'playing' : Number(e.winnings) > 0 ? 'cashed' : 'busted',
   };
 }
 
@@ -163,8 +163,10 @@ async function refreshTotals(journey) {
 }
 
 /**
- * Save one event (insert when it has no id). With migration 001, completed
- * events are copied to the tracker immediately and kept in sync.
+ * Save one event (insert when it has no id). With migration 001, played
+ * events are copied to the tracker immediately and kept in sync. An event
+ * already linked to a tournament (played, or logged from Add tournament)
+ * keeps that tournament up to date, including going back to still playing.
  */
 export async function saveEvent(journey, event, previous) {
   const row = cleanEvent(event);
@@ -184,16 +186,12 @@ export async function saveEvent(journey, event, previous) {
 
   if (getCaps().journeyLinks) {
     const linked = saved.tournament_id;
-    if (saved.is_completed && linked) {
-      await updateTournament(linked, trackerValues(saved), previous ? trackerValues(previous) : null);
-    } else if (saved.is_completed && !linked) {
+    if (linked) {
+      await updateTournament(linked, trackerValues(saved), previous ? trackerValues(previous) : null, { fromJourney: true });
+    } else if (saved.is_completed) {
       const t = await createTournament(trackerValues(saved));
       await supabase.from('journey_tournaments').update({ tournament_id: t.id }).eq('id', saved.id);
       saved = { ...saved, tournament_id: t.id };
-    } else if (!saved.is_completed && linked) {
-      await deleteTournaments([linked]);
-      await supabase.from('journey_tournaments').update({ tournament_id: null }).eq('id', saved.id);
-      saved = { ...saved, tournament_id: null };
     }
   }
   const updatedJourney = await refreshTotals(journey);
