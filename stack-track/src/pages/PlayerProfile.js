@@ -72,7 +72,7 @@ export default function PlayerProfile() {
   else if (rel.status === 'none') action = <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => act(() => sendFriendRequest(id), 'Friend request sent.')}><UserPlus size={16} aria-hidden="true" /> Add friend</button>;
   else if (rel.status === 'outgoing') action = <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => act(() => deleteFriendRequest(rel.requestId), 'Request cancelled.')}>Cancel request</button>;
   else if (rel.status === 'incoming') action = <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => act(() => acceptFriendRequest(rel.requestId), `You and ${first} are now friends.`)}><Check size={16} aria-hidden="true" /> Accept request</button>;
-  else if (rel.status === 'friends') action = <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={unfriend}><UserMinus size={16} aria-hidden="true" /> Friends</button>;
+  else if (rel.status === 'friends') action = <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={unfriend}><UserMinus size={16} aria-hidden="true" /> Remove friend</button>;
 
   const visible = showAll ? tournaments : tournaments.slice(0, 8);
 

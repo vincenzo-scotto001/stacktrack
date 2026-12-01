@@ -283,6 +283,10 @@
 .section-tabs {
   margin-bottom: var(--s-5);
 }
+/* Desktop: the sidebar lists these pages already */
+@media (min-width: 1024px) {
+  .section-tabs { display: none; }
+}
 
 /* Responsive grids */
 .grid-2 {

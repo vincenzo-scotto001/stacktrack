@@ -1001,3 +1001,6 @@ body.picker-sheet-open { overflow: hidden; }
 .picker.is-sheet .picker-note { padding-left: var(--s-4); padding-right: var(--s-4); }
 .picker.is-sheet .picker-option { min-height: 56px; padding: var(--s-2) var(--s-4); border-radius: 0; }
 .picker.is-sheet .picker-group + .picker-group { margin-top: var(--s-3); }
+/* Events from a live journey: the same card, edged in the accent */
+.quick-pick-journey { border-color: rgba(237, 123, 63, 0.55); }
+.quick-pick-journey:hover { border-color: var(--orange); }

@@ -113,7 +113,7 @@ export default function Friends() {
 
   return (
     <div className="page page-narrow">
-      <PageHeader title="Social" />
+      <PageHeader title="Friends" />
       <SectionTabs tabs={SOCIAL_TABS.map((t) => (t.to === '/friends' && c?.incoming.length ? { ...t, badge: c.incoming.length } : t))} label="Social" />
 
       <div className="search friend-search">
@@ -130,7 +130,7 @@ export default function Friends() {
 
       {results && (
         <section className="panel panel-flush section-gap">
-          <div className="panel-head"><h2>Results</h2></div>
+          <div className="panel-head"><h2>Search results</h2></div>
           {results.length === 0 ? (
             <p className="muted panel-pad">No players match “{term.trim()}”. Check the spelling or try their last name.</p>
           ) : (

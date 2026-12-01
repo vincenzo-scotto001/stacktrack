@@ -174,7 +174,7 @@ export default function Dashboard() {
           <section className="panel panel-flush">
             <div className="panel-head">
               <h2>Recent results</h2>
-              <Link to="/tournaments">All results</Link>
+              <Link to="/tournaments">All tournaments</Link>
             </div>
             <ul className="list">
               {recent.map((t) => (

@@ -16,7 +16,7 @@ export default function Journeys() {
   return (
     <div className="page">
       <PageHeader
-        title="Tournaments"
+        title="Journeys"
         actions={<Link to="/journeys/new" className="btn btn-primary btn-sm"><Plus size={16} aria-hidden="true" /> New journey</Link>}
       />
       <SectionTabs tabs={TRACK_TABS} label="Tournaments" />

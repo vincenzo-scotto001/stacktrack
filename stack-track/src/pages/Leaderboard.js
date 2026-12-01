@@ -45,7 +45,7 @@ export default function Leaderboard() {
 
   return (
     <div className="page page-narrow">
-      <PageHeader title="Social" />
+      <PageHeader title="Leaderboard" />
       <SectionTabs tabs={SOCIAL_TABS} label="Social" />
 
       <div className="leader-controls">
