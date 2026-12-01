@@ -13,7 +13,7 @@ function normalize(r) {
 /** Catalog entries matching what the player typed, ranked for the given date. */
 export async function searchCatalog(q, onDate) {
   if (!getCaps().catalog || String(q || '').trim().length < 2) return [];
-  const { data, error } = await supabase.rpc('search_catalog', { q: q.trim(), on_date: onDate || null, max_results: 8 });
+  const { data, error } = await supabase.rpc('search_catalog', { q: q.trim(), on_date: onDate || null, max_results: 12 });
   if (error) {
     // Suggestions are a convenience; never block typing on them.
     // eslint-disable-next-line no-console

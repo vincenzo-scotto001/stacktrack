@@ -360,6 +360,51 @@ describe('catalog suggestions', () => {
     expect(scheduleLabel({ event_date: '2027-01-12', start_time: '11:00' })).toMatch(/^Jan 12, 2027, 11:00 AM$/);
   });
 
+  test('relative days and event names that lead with what tells them apart', () => {
+    const { relativeDay, whenLabel, splitEventName, optionParts } = require('./catalog');
+    const today = '2026-11-29';
+    expect(relativeDay('2026-11-29', today)).toBe('Today');
+    expect(relativeDay('2026-11-28', today)).toBe('Yesterday');
+    expect(relativeDay('2026-11-30', today)).toBe('Tomorrow');
+    expect(relativeDay('2026-12-02', today)).toBe('Wed, Dec 2');
+    expect(whenLabel({ event_date: '2026-11-29', start_time: '18:00' }, today)).toBe('Today, 6:00 PM');
+    expect(whenLabel({ weekday: 1, start_time: '19:00' }, today)).toBe('Every Monday, 7:00 PM');
+    expect(splitEventName('Event #11 $1,700 Main Event Day 1A')).toEqual({ title: '$1,700 Main Event Day 1A', eventNo: '11' });
+    expect(splitEventName('Event 5A - PLO')).toEqual({ title: 'PLO', eventNo: '5A' });
+    expect(splitEventName('#4 Deepstack')).toEqual({ title: 'Deepstack', eventNo: '4' });
+    expect(splitEventName('Event #5')).toEqual({ title: 'Event #5', eventNo: null });
+    expect(splitEventName('Eventful Night $100')).toEqual({ title: 'Eventful Night $100', eventNo: null });
+    expect(optionParts({ name: 'Event #9 $250 Turbo', event_date: '2026-11-30', start_time: '18:00', venue: 'Seminole', buy_in: 250 }, today, { showVenue: false }))
+      .toEqual({ title: '$250 Turbo', meta: ['Event #9', 'Tomorrow, 6:00 PM'] });
+    expect(optionParts({ name: 'Wynn Signature', venue: 'Wynn', buy_in: 1100, source: 'history' }, today).meta).toEqual(['Wynn', '$1,100']);
+  });
+
+  test('suggestions group by series with the form date first', () => {
+    const { groupSuggestions } = require('./catalog');
+    const today = '2026-11-29';
+    const ev = (id, date, extra = {}) => ({ id, name: `Event ${id}`, source: 'official', series_id: 'shr', series_name: 'Showdown', venue: 'Seminole', event_date: date, ...extra });
+    const items = [
+      ev('a', '2026-11-30'), ev('b', '2026-11-29', { start_time: '18:00' }), ev('c', '2026-11-27'), ev('d', '2026-11-28'),
+      ev('e', '2027-01-12'), ev('f', '2026-11-29', { start_time: '11:00' }),
+      { id: 'p1', name: 'Home game', source: 'community', venue: 'Bob' },
+      { key: 'h1', name: 'Wynn Signature', source: 'history', venue: 'Wynn' },
+    ];
+    const groups = groupSuggestions(items, { date: today, today });
+    expect(groups.map((g) => g.title)).toEqual(['Showdown', 'Logged by players', 'You’ve played']);
+    expect(groups[0].official).toBe(true);
+    expect(groups[0].buckets.map((b) => [b.label, b.items.map((s) => s.id)])).toEqual([
+      ['Today', ['f', 'b']], ['Earlier', ['d', 'c']], ['Coming up', ['a']],
+    ]);
+    expect(groups[0].later.map((s) => s.id)).toEqual(['e']);
+    // Logging an older date reorders around that date
+    const past = groupSuggestions(items.slice(0, 6), { date: '2026-11-27', today });
+    expect(past[0].buckets[0]).toMatchObject({ label: 'On Fri, Nov 27' });
+    // A series with only far-off events shows them instead of hiding them all
+    const far = groupSuggestions([ev('e', '2027-01-12')], { date: today, today });
+    expect(far[0].buckets).toEqual([{ label: 'Later', items: [expect.objectContaining({ id: 'e' })] }]);
+    expect(far[0].later).toEqual([]);
+  });
+
   test('picking fills the form and keeps the catalog link', () => {
     const current = { date: '2026-11-14', buy_in: '', game_type: 'NLH' };
     expect(fillFromSuggestion({ id: 'e1', source: 'official', name: 'Event #5', venue: 'Borgata', buy_in: 600, event_date: '2027-01-12', game_type: 'PLO' }, current))

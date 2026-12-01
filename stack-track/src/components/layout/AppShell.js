@@ -52,9 +52,10 @@ export default function AppShell() {
   const { pathname } = useLocation();
   const inTrack = /^\/(tournaments|journeys)/.test(pathname) && pathname !== '/tournaments/new';
   const inSocial = /^\/(feed|friends|leaderboard|players|posts)/.test(pathname);
+  const focusTask = /^\/tournaments\/(new|[^/]+\/edit)$/.test(pathname);
 
   return (
-    <div className="shell">
+    <div className={`shell ${focusTask ? 'is-focus-task' : ''}`}>
       <a href="#main" className="sr-only">Skip to content</a>
 
       <aside className="sidebar">

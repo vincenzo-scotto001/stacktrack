@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlertCircle, Trash2, BadgeCheck } from 'lucide-react';
+import { AlertCircle, Trash2, BadgeCheck, History, Users, Pencil } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader';
 import Segmented from '../components/ui/Segmented';
 import { PageLoader, ErrorState } from '../components/ui/States';
@@ -10,8 +10,9 @@ import useAsync from '../hooks/useAsync';
 import { listTournaments, createTournament, updateTournament, deleteTournaments } from '../api/tournaments';
 import { enrich, outcomeOf } from '../lib/stats';
 import TournamentPicker from '../components/TournamentPicker';
-import { fillFromSuggestion, scheduleLabel } from '../lib/catalog';
-import { money, todayString, toDayString } from '../lib/format';
+import { fillFromSuggestion, historySuggestions, relativeDay, formatTime } from '../lib/catalog';
+import { money, todayString, toDayString, pluralize } from '../lib/format';
+import useMediaQuery from '../hooks/useMediaQuery';
 
 const GAMES = ['NLH', 'PLO', 'PLO8', 'Mixed', 'Stud', 'Other'];
 
@@ -67,6 +68,18 @@ function fromRow(t) {
   };
 }
 
+// Where a picked tournament came from, shown on its confirmation card.
+function PickSource({ s }) {
+  if (s.source === 'official') {
+    return <><BadgeCheck size={15} aria-hidden="true" /> Official schedule{s.series_name ? `: ${s.series_name}` : ''}</>;
+  }
+  if (s.source === 'history') {
+    return <><History size={15} aria-hidden="true" /> You’ve played this {s.count > 1 ? `${s.count} times` : 'before'}</>;
+  }
+  const players = s.mine ? 'you’ve played it' : pluralize(s.player_count || 0, 'player');
+  return <><Users size={15} aria-hidden="true" /> In the StackTrack catalog · {players}</>;
+}
+
 function FieldError({ id, message }) {
   if (!message) return null;
   return (
@@ -85,10 +98,12 @@ export default function TournamentForm() {
   const { caps } = useAuth();
   const { toast, confirm } = useUI();
   const history = useAsync(() => listTournaments(), []);
+  const narrow = useMediaQuery('(max-width: 639px)');
   const [values, setValues] = useState(emptyValues);
   const [outcome, setOutcome] = useState(() => defaultOutcome(sessionDay()));
   const [outcomeChosen, setOutcomeChosen] = useState(false);
   const [picked, setPicked] = useState(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [original, setOriginal] = useState(null);
   const [share, setShare] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -108,7 +123,10 @@ export default function TournamentForm() {
       const box = outcomeRef.current;
       (box?.querySelector('[aria-checked="true"]') || box?.querySelector('button'))?.focus();
     } else {
-      document.getElementById(focusTarget)?.focus();
+      const el = document.getElementById(focusTarget);
+      el?.focus();
+      // Back from a picked tournament: typing replaces the old name.
+      if (focusTarget === 'tournament_name') el?.select();
     }
     setFocusTarget(null);
   }, [focusTarget]);
@@ -131,6 +149,7 @@ export default function TournamentForm() {
   }, [editing, id, history.data, params]);
 
   const venues = useMemo(() => [...new Set(list.map((t) => t.location).filter(Boolean))], [list]);
+  const regulars = useMemo(() => historySuggestions(list, '', 4), [list]);
   const ended = outcome === 'busted' || outcome === 'cashed';
   const preview = enrich({ ...values, winnings: outcome === 'cashed' ? values.winnings : 0, outcome });
 
@@ -142,8 +161,9 @@ export default function TournamentForm() {
   });
 
   // Editing what identifies the tournament drops the catalog link; the
-  // database then matches or creates the right entry on save.
-  const LINK_FIELDS = ['tournament_name', 'location', 'buy_in'];
+  // database then matches or creates the right entry on save. The buy-in
+  // isn't one of them: re-entries and add-ons change it for the same event.
+  const LINK_FIELDS = ['tournament_name', 'location'];
   const update = (k, val) => {
     setValues((v) => ({ ...v, [k]: val, ...(LINK_FIELDS.includes(k) ? { catalog_event_id: null } : {}) }));
     if (LINK_FIELDS.includes(k)) setPicked(null);
@@ -163,12 +183,27 @@ export default function TournamentForm() {
   const pickSuggestion = (sugg) => {
     const next = { ...values, ...fillFromSuggestion(sugg, values) };
     setValues(next);
-    setPicked(sugg.source === 'history' ? null : sugg);
+    setPicked(sugg);
+    setDetailsOpen(false);
     clearError('tournament_name');
     const nextOutcome = outcomeChosen ? outcome : defaultOutcome(next.date);
     if (!outcomeChosen) setOutcome(nextOutcome);
     // Everything about the tournament is filled; the result is what's left.
     setFocusTarget(nextOutcome === 'busted' || nextOutcome === 'cashed' ? 'place' : 'outcome');
+  };
+
+  // Kept what they typed as a new tournament: the venue is usually next.
+  const createNew = (name) => {
+    update('tournament_name', name);
+    setFocusTarget('location');
+  };
+
+  // Back to searching, starting from the picked name.
+  const changePick = () => {
+    setPicked(null);
+    setDetailsOpen(false);
+    setValues((v) => ({ ...v, catalog_event_id: null }));
+    setFocusTarget('tournament_name');
   };
 
   const showFieldError = (field, message) => {
@@ -238,6 +273,11 @@ export default function TournamentForm() {
   }
 
   const err = (k) => fieldErrors[k];
+  const showRegulars = !editing && !picked && !values.tournament_name.trim() && regulars.length > 0;
+  // A picked tournament fills date, venue and buy-in; keep them tucked away
+  // unless something there needs fixing.
+  const detailsCollapsed = !!picked && !detailsOpen && values.buy_in !== '' && !!values.date
+    && !['date', 'location', 'buy_in', 'game_type'].some((k) => fieldErrors[k]);
   const errProps = (k, hint) => ({
     'aria-invalid': err(k) ? true : undefined,
     'aria-describedby': [err(k) ? `${k}-error` : null, hint].filter(Boolean).join(' ') || undefined,
@@ -261,53 +301,99 @@ export default function TournamentForm() {
         <section className="form-section">
           <h2 className="form-section-title">The tournament</h2>
           <div className="form-grid">
-            <div className="field span-2">
-              <label htmlFor="tournament_name">Name</label>
-              <TournamentPicker
-                id="tournament_name"
-                value={values.tournament_name}
-                onChange={(name) => update('tournament_name', name)}
-                onPick={pickSuggestion}
-                date={values.date}
-                placeholder="Start typing: venue, series or event"
-                required
-                autoFocus={!editing}
-                describedBy={[picked ? 'picked-note' : null, err('tournament_name') ? 'tournament_name-error' : null].filter(Boolean).join(' ') || undefined}
-              />
-              {picked && (
-                <p className="picked-note" id="picked-note">
-                  <BadgeCheck size={15} aria-hidden="true" />
-                  <span className="picked-text">
-                    <span>
-                      {picked.source === 'official' ? 'From the official schedule' : 'From the StackTrack catalog'}
-                      {picked.series_name ? `: ${picked.series_name}` : ''}
-                    </span>
-                    {scheduleLabel(picked) && <span className="faint">{scheduleLabel(picked)}</span>}
-                    {picked.guarantee ? <span className="faint num">{money(picked.guarantee)} guaranteed</span> : null}
-                  </span>
-                </p>
-              )}
-              <FieldError id="tournament_name-error" message={err('tournament_name')} />
-            </div>
-            <div className="field">
-              <label htmlFor="date">Date</label>
-              <input id="date" className="input" type="date" value={values.date} onChange={set('date')} required {...errProps('date')} />
-              <FieldError id="date-error" message={err('date')} />
-            </div>
-            <div className="field">
-              <label htmlFor="location">Venue</label>
-              <input id="location" className="input" list="venues" value={values.location} onChange={set('location')} placeholder="Casino or site" />
-              <datalist id="venues">{venues.map((n) => <option key={n} value={n} />)}</datalist>
-            </div>
-            <div className="field">
-              <label htmlFor="buy_in">Total buy-in</label>
-              <div className="input-affix">
-                <span className="affix">$</span>
-                <input id="buy_in" className="input" type="number" inputMode="decimal" min="0" step="any" value={values.buy_in} onChange={set('buy_in')} required {...errProps('buy_in', 'buy_in-hint')} />
+            {showRegulars && (
+              <div className="field span-2">
+                <span className="field-label" id="regulars-label">Your regulars</span>
+                <div className="quick-picks" role="group" aria-labelledby="regulars-label">
+                  {regulars.map((s) => (
+                    <button key={s.key} type="button" className="quick-pick" onClick={() => pickSuggestion(s)}>
+                      <span className="quick-pick-name">{s.name}</span>
+                      <span className="quick-pick-meta">
+                        {[s.venue, money(s.buy_in)].filter(Boolean).join(' · ')}
+                        <span className="quick-pick-count">Played {s.count}×</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <span className="field-hint" id="buy_in-hint">Include re-entries and add-ons.</span>
-              <FieldError id="buy_in-error" message={err('buy_in')} />
-            </div>
+            )}
+
+            {picked ? (
+              <div className="field span-2">
+                <span className="field-label" id="picked-label">Tournament</span>
+                <div className="picked-card" role="group" aria-labelledby="picked-label">
+                  <div className="picked-card-main">
+                    <strong className="picked-card-title">{values.tournament_name}</strong>
+                    <span className="picked-card-source">
+                      <PickSource s={picked} />
+                      {picked.guarantee ? ` · ${money(picked.guarantee)} guaranteed` : ''}
+                    </span>
+                    <span className="picked-card-meta">
+                      {[
+                        `${relativeDay(values.date, todayString())}${picked.start_time ? `, ${formatTime(picked.start_time)}` : ''}`,
+                        values.location,
+                        values.buy_in !== '' ? `${money(values.buy_in)} buy-in` : null,
+                      ].filter(Boolean).join(' · ')}
+                    </span>
+                  </div>
+                  <button type="button" className="btn btn-ghost picked-card-change" onClick={changePick}>Change</button>
+                </div>
+                {detailsCollapsed && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm picked-card-edit"
+                    onClick={() => {
+                      setDetailsOpen(true);
+                      setFocusTarget('date');
+                    }}
+                  >
+                    <Pencil size={14} aria-hidden="true" /> Edit date, venue or buy-in
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="field span-2">
+                <label htmlFor="tournament_name">{showRegulars ? 'Or find it' : 'Name'}</label>
+                <TournamentPicker
+                  id="tournament_name"
+                  value={values.tournament_name}
+                  onChange={(name) => update('tournament_name', name)}
+                  onPick={pickSuggestion}
+                  onCreate={createNew}
+                  date={values.date}
+                  placeholder="Search venue, series or event"
+                  required
+                  autoFocus={!editing && !narrow}
+                  invalid={!!err('tournament_name')}
+                  describedBy={err('tournament_name') ? 'tournament_name-error' : undefined}
+                />
+                <FieldError id="tournament_name-error" message={err('tournament_name')} />
+              </div>
+            )}
+
+            {!detailsCollapsed && (
+              <>
+                <div className="field">
+                  <label htmlFor="date">Date</label>
+                  <input id="date" className="input" type="date" value={values.date} onChange={set('date')} required {...errProps('date')} />
+                  <FieldError id="date-error" message={err('date')} />
+                </div>
+                <div className="field">
+                  <label htmlFor="location">Venue</label>
+                  <input id="location" className="input" list="venues" value={values.location} onChange={set('location')} placeholder="Casino or site" />
+                  <datalist id="venues">{venues.map((n) => <option key={n} value={n} />)}</datalist>
+                </div>
+                <div className="field">
+                  <label htmlFor="buy_in">Total buy-in</label>
+                  <div className="input-affix">
+                    <span className="affix">$</span>
+                    <input id="buy_in" className="input" type="number" inputMode="decimal" min="0" step="any" value={values.buy_in} onChange={set('buy_in')} required {...errProps('buy_in', 'buy_in-hint')} />
+                  </div>
+                  <span className="field-hint" id="buy_in-hint">Include re-entries and add-ons.</span>
+                  <FieldError id="buy_in-error" message={err('buy_in')} />
+                </div>
+              </>
+            )}
             <div className="field">
               <label htmlFor="action_sold">Action sold <span className="field-optional">(optional)</span></label>
               <div className="input-affix has-right">
@@ -317,7 +403,7 @@ export default function TournamentForm() {
               <span className="field-hint" id="action_sold-hint">Your stats count only the share you kept.</span>
               <FieldError id="action_sold-error" message={err('action_sold')} />
             </div>
-            {caps.tournamentExtras && (
+            {caps.tournamentExtras && !detailsCollapsed && (
               <div className="field">
                 <label htmlFor="game_type">Game</label>
                 <select id="game_type" className="select" value={values.game_type} onChange={set('game_type')}>
@@ -410,12 +496,15 @@ export default function TournamentForm() {
           </section>
         )}
 
-        <div className="form-actions">
-          {editing && (
-            <button type="button" className="btn btn-ghost btn-danger-text mr-auto" onClick={remove} disabled={busy}>
-              <Trash2 size={16} aria-hidden="true" /> Delete
+        {editing && (
+          <div className="form-danger">
+            <button type="button" className="btn btn-ghost btn-danger-text" onClick={remove} disabled={busy}>
+              <Trash2 size={16} aria-hidden="true" /> Delete tournament
             </button>
-          )}
+          </div>
+        )}
+
+        <div className="form-actions form-actions-sticky">
           <button type="button" className="btn btn-ghost" onClick={() => navigate(-1)} disabled={busy}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? 'Saving…' : editing ? 'Save changes' : 'Save tournament'}
