@@ -335,7 +335,10 @@ export default function TournamentForm() {
   if (editing && history.data && !original) {
     return (
       <div className="page page-narrow">
-        <ErrorState error="That tournament doesn’t exist or isn’t yours." />
+        <ErrorState
+          error={{ notFound: true, message: 'That tournament doesn’t exist or isn’t yours.' }}
+          back={{ to: '/tournaments', label: 'See your tournaments' }}
+        />
       </div>
     );
   }

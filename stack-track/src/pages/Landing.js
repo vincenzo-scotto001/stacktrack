@@ -89,7 +89,7 @@ export default function Landing() {
             <ChipEdge segments={LAST_20} label="Last 20 tournaments: 6 cashes" />
             <div className="hero-edge-legend">
               <span>Last 20 tournaments</span>
-              <span><i className="lg-cash" /> Cash <i className="lg-played" /> Bust</span>
+              <span><i className="lg-cash" /> Cash <i className="lg-played" /> No cash</span>
             </div>
           </div>
           <ul className="hero-recent">

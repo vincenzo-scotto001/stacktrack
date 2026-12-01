@@ -24,7 +24,7 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: repeating-conic-gradient(from -7deg, #f4f4f2 0deg 14deg, var(--orange) 14deg 45deg);
+  background: repeating-conic-gradient(from -7deg, var(--chip-spot) 0deg 14deg, var(--orange) 14deg 45deg);
   display: grid;
   place-items: center;
 }
@@ -183,7 +183,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: repeating-conic-gradient(from -7deg, #f4f4f2 0deg 14deg, var(--orange) 14deg 45deg);
+  background: repeating-conic-gradient(from -7deg, var(--chip-spot) 0deg 14deg, var(--orange) 14deg 45deg);
   box-shadow: 0 0 0 5px var(--bg), 0 10px 24px rgba(237, 123, 63, 0.25);
   color: var(--on-orange);
   transition: transform 0.15s var(--ease);

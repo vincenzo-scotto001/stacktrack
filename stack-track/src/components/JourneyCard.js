@@ -28,8 +28,8 @@ export default function JourneyCard({ journey }) {
   const committed = events.reduce((sum, e) => sum + (Number(e.buy_in) || 0), 0);
   return (
     <Link to={`/journeys/${journey.id}`} className="journey-card">
-      <div className="row-between">
-        <h3 className="truncate">{journey.name}</h3>
+      <div className="journey-card-head">
+        <h3>{journey.name}</h3>
         <span className={`tag ${status.tone}`}>{status.label}</span>
       </div>
       <p className="muted journey-dates">{formatDayRange(journey.start_date, journey.end_date)}</p>

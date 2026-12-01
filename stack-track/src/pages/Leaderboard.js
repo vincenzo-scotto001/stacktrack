@@ -48,10 +48,13 @@ export default function Leaderboard() {
       <PageHeader title="Leaderboard" />
       <SectionTabs tabs={SOCIAL_TABS} label="Social" />
 
-      <div className="leader-controls">
-        <Segmented options={RANGES} value={range} onChange={setRange} label="Period" size="sm" />
-        <Segmented options={METRICS} value={metricId} onChange={setMetricId} label="Rank by" size="sm" />
-      </div>
+      {/* Nothing to filter until there are friends to rank. */}
+      {!(data && data.length <= 1) && (
+        <div className="leader-controls">
+          <Segmented options={RANGES} value={range} onChange={setRange} label="Period" size="sm" />
+          <Segmented options={METRICS} value={metricId} onChange={setMetricId} label="Rank by" size="sm" />
+        </div>
+      )}
 
       {error && <ErrorState error={error} onRetry={reload} />}
       {loading && !data && <Skeleton rows={5} />}
@@ -65,9 +68,15 @@ export default function Leaderboard() {
       {data && data.length > 1 && (
         <section className="panel panel-flush">
           {ranked.length === 0 && (
-            <p className="muted panel-pad">
-              {metricId === 'roi' ? `ROI ranks players with at least ${MIN_FOR_ROI} tournaments in the period.` : 'Nobody has played in this period yet.'}
-            </p>
+            <div className="panel-pad row-between wrap">
+              <p className="muted">
+                {metricId === 'roi' ? `ROI ranks players with at least ${MIN_FOR_ROI} tournaments in the period.` : `Nobody has played ${range === 'month' ? 'this month' : 'in this period'} yet.`}
+              </p>
+              {/* Early in the month the board is empty; one tap to a fuller one. */}
+              {range === 'month' && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRange('ytd')}>See this year</button>
+              )}
+            </div>
           )}
           <ol className="list leaderboard">
             {ranked.map((r, i) => (

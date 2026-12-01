@@ -65,6 +65,14 @@ export class AppError extends Error {
   }
 }
 
+/** Something that isn't there (deleted, mistyped link, not yours). Retrying won't help. */
+export class NotFoundError extends AppError {
+  constructor(message) {
+    super(message);
+    this.notFound = true;
+  }
+}
+
 /** Throw a readable error for a Supabase error object. */
 export function check(error, fallback = 'Something went wrong. Try again.') {
   if (!error) return;

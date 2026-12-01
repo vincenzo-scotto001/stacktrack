@@ -11,6 +11,7 @@ import useAsync from '../hooks/useAsync';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
 import { getProfile, sharesResults } from '../api/profiles';
+import { NotFoundError } from '../api/core';
 import { getRelationship, sendFriendRequest, acceptFriendRequest, deleteFriendRequest, removeFriend } from '../api/friends';
 import { listTournaments } from '../api/tournaments';
 import { summarize, cumulativeSeries, recentForm } from '../lib/stats';
@@ -18,7 +19,7 @@ import { fullName, money, percent, pluralize } from '../lib/format';
 
 async function loadPlayer(id) {
   const [profile, rel] = await Promise.all([getProfile(id), getRelationship(id)]);
-  if (!profile) throw new Error('This player doesn’t exist.');
+  if (!profile) throw new NotFoundError('This player doesn’t exist.');
   const canSee = rel.status === 'self' || (rel.status === 'friends' && sharesResults(profile));
   const tournaments = canSee ? await listTournaments(id) : [];
   return { profile, rel, canSee, tournaments };
@@ -38,7 +39,7 @@ export default function PlayerProfile() {
   const edge = useMemo(() => recentForm(tournaments), [tournaments]);
 
   if (loading && !data) return <PageLoader />;
-  if (error) return <div className="page page-narrow"><ErrorState error={error} onRetry={reload} /></div>;
+  if (error) return <div className="page page-narrow"><ErrorState error={error} onRetry={reload} back={{ to: '/friends', label: 'Find players' }} /></div>;
 
   const { profile, rel, canSee } = data;
   const isMe = id === user.id;

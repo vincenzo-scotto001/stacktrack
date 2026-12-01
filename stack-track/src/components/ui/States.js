@@ -1,5 +1,6 @@
 import React from 'react';
-import { AlertCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, SearchX } from 'lucide-react';
 
 export function Loader({ label = 'Loading' }) {
   return (
@@ -29,7 +30,20 @@ export function Skeleton({ rows = 3, height = 56 }) {
   );
 }
 
-export function ErrorState({ error, onRetry }) {
+/**
+ * A failed load. Something that doesn't exist gets a way out instead of
+ * "Try again", which couldn't help: pass `back` ({ to, label }).
+ */
+export function ErrorState({ error, onRetry, back }) {
+  if (error?.notFound) {
+    return (
+      <EmptyState
+        icon={SearchX}
+        title={error.message}
+        action={back && <Link to={back.to} className="btn btn-ghost">{back.label}</Link>}
+      />
+    );
+  }
   return (
     <div className="error-state" role="alert">
       <AlertCircle size={20} aria-hidden="true" />
