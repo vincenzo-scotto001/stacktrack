@@ -129,9 +129,12 @@ export default function Tournaments() {
         title="Tournaments"
         actions={(
           <>
-            <Link to="/tournaments/import" className="btn btn-ghost btn-sm"><Upload size={16} aria-hidden="true" /> Import</Link>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={!filtered.length}>
-              <Download size={16} aria-hidden="true" /> Export
+            {/* Icons only on phones, so the title row doesn't wrap. */}
+            <Link to="/tournaments/import" className="btn btn-ghost btn-sm btn-icon-phone" aria-label="Import tournaments">
+              <Upload size={16} aria-hidden="true" /> <span className="btn-label">Import</span>
+            </Link>
+            <button type="button" className="btn btn-ghost btn-sm btn-icon-phone" onClick={exportCsv} disabled={!filtered.length} aria-label="Export tournaments">
+              <Download size={16} aria-hidden="true" /> <span className="btn-label">Export</span>
             </button>
             <Link to="/tournaments/new" className="btn btn-primary btn-sm hide-mobile"><Plus size={16} aria-hidden="true" /> Add</Link>
           </>

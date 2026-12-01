@@ -16,6 +16,7 @@ import {
 } from './csv';
 import { playingWhen, splitPlaying, placeLabel } from './feed';
 import { milestonesFor, resultSummary } from './milestones';
+import { CHIPS } from '../components/ui/Avatar';
 
 const T = (o) => ({ id: Math.random().toString(36).slice(2), tournament_name: 'Event', location: 'Venue', action_sold: 0, winnings: 0, place: null, ...o });
 
@@ -545,5 +546,24 @@ describe('milestones after saving', () => {
     const bust = resultSummary(played('2025-12-30'), history, today);
     expect(bust).toMatchObject({ outcome: 'busted', net: -100, yearLabel: '2025 total', milestones: [] });
     expect(bust.yearNet).toBe(8900 - 100);
+  });
+});
+
+describe('avatar chips', () => {
+  // WCAG relative luminance and contrast ratio
+  const lum = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => {
+    const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+    return (x + 0.05) / (y + 0.05);
+  };
+
+  test('every chip’s initials read at 4.5:1 or better', () => {
+    CHIPS.forEach(({ chip, ink }) => {
+      expect(contrast(chip, ink)).toBeGreaterThanOrEqual(4.5);
+    });
   });
 });

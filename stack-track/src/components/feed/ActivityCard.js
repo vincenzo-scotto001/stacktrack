@@ -132,7 +132,7 @@ function Comments({ item, onCountChange }) {
         <ul className="list comment-list">
           {comments.map((c) => (
             <li key={c.id} className="comment">
-              <Link to={`/players/${c.user_id}`} aria-label={fullName(c.profile)}>
+              <Link to={`/players/${c.user_id}`} className="comment-avatar" aria-label={fullName(c.profile)}>
                 <Avatar profile={c.profile} id={c.user_id} size={28} />
               </Link>
               <div className="grow comment-bubble">

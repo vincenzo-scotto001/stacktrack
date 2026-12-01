@@ -13,11 +13,12 @@
   --surface-3: #262628;
   --line: #2a2a2d;
   --line-strong: #3b3b3f;
+  --line-control: #66676c;     /* edges of fields and switches: 3:1 on every surface */
 
   /* Text */
   --text: #f4f4f2;
   --text-2: #a9aaaf;
-  --text-3: #7c7d81;           /* chip gray – large/secondary only */
+  --text-3: #8d8e93;           /* chip gray, lifted to 4.5:1 on every surface */
 
   /* Accent */
   --orange: #ed7b3f;           /* chip orange */
