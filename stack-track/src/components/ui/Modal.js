@@ -5,15 +5,23 @@ import { X } from 'lucide-react';
 /** Accessible modal: Escape closes, focus moves in and returns, sheet-style on phones. */
 export default function Modal({ title, onClose, children, size = 'md', footer }) {
   const panel = useRef(null);
-  const previous = useRef(null);
+  // Where focus was before opening, read on the first render (before an
+  // autoFocus field inside can take it), so it goes back there on close.
+  const previous = useRef(document.activeElement);
+  // The latest onClose, so a parent passing a new function each render
+  // doesn't re-run the effect below and yank focus mid-typing.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
-    previous.current = document.activeElement;
     const el = panel.current;
-    const focusable = el && el.querySelector('[autofocus], input, select, textarea, button:not(.modal-close)');
-    (focusable || el)?.focus();
+    const returnTo = previous.current;
+    if (el && !el.contains(document.activeElement)) {
+      const focusable = el.querySelector('input, select, textarea, button:not(.modal-close)');
+      (focusable || el).focus();
+    }
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') closeRef.current();
       if (e.key === 'Tab' && el) {
         const items = el.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
         if (!items.length) return;
@@ -33,9 +41,9 @@ export default function Modal({ title, onClose, children, size = 'md', footer })
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.classList.remove('modal-open');
-      if (previous.current && previous.current.focus) previous.current.focus();
+      if (returnTo && returnTo.focus) returnTo.focus();
     };
-  }, [onClose]);
+  }, []);
 
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

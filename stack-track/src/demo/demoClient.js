@@ -302,6 +302,31 @@ function searchSeriesRpc(db, { q = '', max_results: max = 12 }) {
     .map((s) => ({ ...clone(s), event_count: db.catalog_events.filter((e) => e.series_id === s.id).length }));
 }
 
+// Migration 006: the player and everything that's theirs.
+function deleteAccountRpc(db, uid) {
+  const mine = (r) => r.user_id === uid;
+  const tournamentIds = new Set(db.tournaments.filter(mine).map((t) => t.id));
+  const journeyIds = new Set(db.journeys.filter(mine).map((j) => j.id));
+  const postIds = new Set(db.activity_feed.filter((a) => mine(a) || tournamentIds.has(a.tournament_id)).map((a) => a.id));
+  const events = new Set((db.catalog_event_players || []).filter(mine).map((p) => p.event_id));
+  (db.catalog_events || []).forEach((e) => {
+    if (events.has(e.id)) e.player_count = Math.max(0, (e.player_count || 0) - 1);
+  });
+  const drop = (name, keep) => { if (db[name]) db[name] = db[name].filter(keep); };
+  drop('catalog_events', (e) => !(events.has(e.id) && e.source === 'community' && e.player_count === 0));
+  drop('catalog_event_players', (p) => !mine(p));
+  drop('tournaments', (t) => !mine(t));
+  drop('journeys', (j) => !mine(j));
+  drop('journey_tournaments', (e) => !journeyIds.has(e.journey_id));
+  drop('activity_feed', (a) => !postIds.has(a.id));
+  drop('activity_likes', (l) => !mine(l) && !postIds.has(l.activity_id));
+  drop('activity_comments', (c) => !mine(c) && !postIds.has(c.activity_id));
+  drop('friendships', (f) => f.user_id !== uid && f.friend_id !== uid);
+  drop('notifications', (n) => n.user_id !== uid && n.actor_id !== uid);
+  drop('app_admins', (a) => !mine(a));
+  drop('stacktrackmaster', (p) => p.id !== uid);
+}
+
 const SESSION_KEY = 'stacktrack-demo-session';
 
 export function createDemoClient() {
@@ -354,6 +379,11 @@ export function createDemoClient() {
       if (fn === 'is_admin') return { data: db.app_admins.some((a) => a.user_id === uid), error: null };
       if (fn === 'search_catalog') return { data: searchCatalogRpc(db, uid, args), error: null };
       if (fn === 'search_series') return { data: searchSeriesRpc(db, args), error: null };
+      if (fn === 'delete_my_account') {
+        if (!uid) return { data: null, error: { code: '42501', message: 'Sign in to delete your account.' } };
+        deleteAccountRpc(db, uid);
+        return { data: null, error: null };
+      }
       return { data: null, error: { code: 'PGRST202', message: 'function not found' } };
     },
     auth: {
@@ -363,7 +393,16 @@ export function createDemoClient() {
         listeners.add(cb);
         return { data: { subscription: { unsubscribe: () => listeners.delete(cb) } } };
       },
-      signInWithPassword: async () => signIn(),
+      // Any password works. New demo accounts sign back in as themselves;
+      // every other email is Alex.
+      signInWithPassword: async ({ email } = {}) => {
+        const fresh = db.stacktrackmaster.find((p) => p.email === email && String(p.id).startsWith('u-new-'));
+        if (!fresh) return signIn();
+        session = { access_token: 'demo', user: { id: fresh.id, email, user_metadata: { first_name: fresh.first_name, last_name: fresh.last_name } } };
+        try { window.localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (e) { /* ignore */ }
+        emit('SIGNED_IN');
+        return { data: { user: session.user, session }, error: null };
+      },
       signUp: async ({ email, options } = {}) => {
         const user = { id: `u-new-${Date.now().toString(36)}`, email, user_metadata: (options && options.data) || {} };
         addPlayer(user);

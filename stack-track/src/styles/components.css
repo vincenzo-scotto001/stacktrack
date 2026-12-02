@@ -712,6 +712,11 @@ button.list-row {
 @media (max-width: 1023px) {
   .toasts { bottom: calc(var(--tabbar-h) + var(--s-4) + var(--safe-bottom)); }
 }
+/* On phones a dialog is a bottom sheet: messages go to the top so they
+   don't cover its buttons. */
+@media (max-width: 639px) {
+  body.modal-open .toasts { top: calc(var(--s-3) + var(--safe-top)); bottom: auto; }
+}
 .toast {
   pointer-events: auto;
   display: flex;

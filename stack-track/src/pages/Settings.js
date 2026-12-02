@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Download, Upload, LogOut, Smartphone, Share } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader';
+import Modal from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
 import { supabase, isDemo } from '../supabaseClient';
 import { updateProfile } from '../api/profiles';
+import { deleteAccount } from '../api/account';
 import { listTournaments } from '../api/tournaments';
 import { tournamentsToCsv, downloadText } from '../lib/csv';
 import { canPromptInstall, isIOS, isStandalone, onInstallChange, promptInstall } from '../lib/install';
@@ -120,11 +122,79 @@ function PasswordForm() {
   );
 }
 
+// Asks for the password, says plainly what goes, and offers a copy first.
+function DeleteAccount({ onExport, onClose, onDeleted }) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteAccount(password);
+      onDeleted();
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  };
+  const pwError = error && error.field === 'password';
+  return (
+    <Modal title="Delete your account?" onClose={busy ? () => {} : onClose} size="sm">
+      <form onSubmit={submit} className="stack">
+        <p>
+          This permanently removes your profile, tournaments, journeys, posts, comments, likes and friends.
+          It can’t be undone.
+        </p>
+        <p className="muted">
+          Want a copy first?{' '}
+          <button type="button" className="btn-link" onClick={onExport}>Export all tournaments</button>
+        </p>
+        {error && !pwError && (
+          <div className="form-error" role="alert"><AlertCircle size={16} aria-hidden="true" /><span>{error.message}</span></div>
+        )}
+        <div className="field">
+          <label htmlFor="del-pw">Your password</label>
+          <input
+            id="del-pw"
+            className="input"
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={pwError || undefined}
+            aria-describedby={pwError ? 'del-pw-error' : undefined}
+            required
+          />
+          {pwError && (
+            <p className="field-error" id="del-pw-error">
+              <AlertCircle size={14} aria-hidden="true" />
+              <span>{error.message}</span>
+            </p>
+          )}
+        </div>
+        <div className="form-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="submit" className="btn btn-danger" disabled={busy || !password}>
+            {busy ? 'Deleting…' : 'Delete my account'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 export default function Settings() {
-  const { user, signOut, caps } = useAuth();
+  const { user, caps } = useAuth();
   const { toast, confirm } = useUI();
   const navigate = useNavigate();
   const [installable, setInstallable] = useState(canPromptInstall());
+  const [deleting, setDeleting] = useState(false);
+
+  // The home page ends the session once it's showing (see PublicOnly).
+  const leave = () => navigate('/', { replace: true, state: { leaving: true } });
   useEffect(() => onInstallChange(() => setInstallable(canPromptInstall())), []);
 
   const exportAll = async () => {
@@ -140,8 +210,7 @@ export default function Settings() {
   const doSignOut = async () => {
     const ok = await confirm({ title: 'Sign out?', confirmLabel: 'Sign out' });
     if (!ok) return;
-    await signOut();
-    navigate('/', { replace: true });
+    leave();
   };
 
   return (
@@ -195,7 +264,24 @@ export default function Settings() {
         <button type="button" className="btn btn-ghost btn-block" onClick={doSignOut}>
           <LogOut size={16} aria-hidden="true" /> Sign out
         </button>
+
+        <section className="panel">
+          <div className="panel-head"><h2>Delete account</h2></div>
+          <p className="muted section-gap">Remove your account and everything in it from StackTrack for good.</p>
+          <button type="button" className="btn btn-ghost btn-danger-text" onClick={() => setDeleting(true)}>Delete account</button>
+        </section>
       </div>
+
+      {deleting && (
+        <DeleteAccount
+          onExport={exportAll}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => {
+            toast('Your account and everything in it was deleted.');
+            leave();
+          }}
+        />
+      )}
     </div>
   );
 }
