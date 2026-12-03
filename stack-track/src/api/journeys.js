@@ -3,6 +3,7 @@ import { getCaps, getUid, check, AppError, NotFoundError } from './core';
 import { createActivity } from './feed';
 import { createTournament, updateTournament, importTournaments } from './tournaments';
 import { summarize } from '../lib/stats';
+import { EXPENSES, parseExpense } from '../lib/journeys';
 
 const EVENT_FIELDS = ['tournament_name', 'date', 'location', 'buy_in', 'action_sold', 'notes', 'is_completed', 'place', 'winnings'];
 
@@ -113,6 +114,22 @@ export async function updateJourneyDetails(id, patch) {
     .eq('id', id)
     .eq('user_id', uid);
   check(error, "Couldn't save the journey.");
+}
+
+/**
+ * Save a journey's travel, hotel, food and other costs (migration 007).
+ * Blank fields are saved as blank, 0 as 0; both count as $0 in the trip net.
+ */
+export async function updateJourneyExpenses(id, values) {
+  const uid = await getUid();
+  const patch = {};
+  EXPENSES.forEach(({ key }) => {
+    const { amount, error } = parseExpense(values[key]);
+    if (error) throw new AppError(error, key);
+    patch[key] = amount;
+  });
+  const { error } = await supabase.from('journeys').update(patch).eq('id', id).eq('user_id', uid);
+  check(error, "Couldn't save the expenses.");
 }
 
 export async function deleteJourney(id) {

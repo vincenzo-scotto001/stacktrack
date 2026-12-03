@@ -314,8 +314,9 @@ export function seedDatabase(now) {
   // Journeys: one finished summer series, one running now.
   const wsopStart = daysAgo(now, 150);
   db.journeys.push(
-    { id: 'j-wsop', user_id: 'u-me', name: 'WSOP 2026', start_date: dayStr(wsopStart), end_date: dayStr(daysAgo(now, 128)), is_completed: true, total_buy_ins: 0, created_at: daysAgo(now, 170).toISOString() },
-    { id: 'j-shr', user_id: 'u-me', name: 'Seminole Hard Rock Showdown', start_date: dayStr(daysAgo(now, 6)), end_date: dayStr(daysAgo(now, -9)), is_completed: false, total_buy_ins: 0, created_at: daysAgo(now, 20).toISOString() },
+    // Expenses: blank = not filled in, 0 = comped (migration 007)
+    { id: 'j-wsop', user_id: 'u-me', name: 'WSOP 2026', start_date: dayStr(wsopStart), end_date: dayStr(daysAgo(now, 128)), is_completed: true, total_buy_ins: 0, created_at: daysAgo(now, 170).toISOString(), expense_travel: 540, expense_hotel: 2310, expense_food: 680, expense_other: 120 },
+    { id: 'j-shr', user_id: 'u-me', name: 'Seminole Hard Rock Showdown', start_date: dayStr(daysAgo(now, 6)), end_date: dayStr(daysAgo(now, -9)), is_completed: false, total_buy_ins: 0, created_at: daysAgo(now, 20).toISOString(), expense_travel: 386, expense_hotel: 0, expense_food: 145, expense_other: null },
   );
   const wsopEvents = [
     ['Event #3 $1,000 Mystery Millions', 1000, 0, null, 0],
