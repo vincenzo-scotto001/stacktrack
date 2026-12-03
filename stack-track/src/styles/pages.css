@@ -698,6 +698,17 @@
 .journey-figures dt { font-size: var(--text-sm); color: var(--text-2); }
 .journey-figures dd { margin: 0; font-size: var(--text-lg); font-weight: 700; font-stretch: var(--wide); }
 
+/* Trip expenses: under the figures, separated by a rule */
+.journey-expenses { display: grid; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+.journey-expenses h3 { font-size: var(--text-md); }
+.expense-figures dd.expense-note { font-weight: 600; font-stretch: normal; color: var(--text-2); }
+.trip-net { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-3); }
+.trip-net-label { color: var(--text-2); font-size: var(--text-sm); }
+.trip-net .num { font-size: var(--text-xl); font-weight: 800; font-stretch: var(--wide); }
+.trip-net .faint { font-size: var(--text-sm); }
+.expense-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: var(--s-3); border-top: 1px solid var(--line); color: var(--text-2); }
+.expense-total strong { color: var(--text); font-size: var(--text-lg); font-stretch: var(--wide); }
+
 .event-row { cursor: pointer; }
 /* Event names carry the detail ("Event #11 $1,700 Main Event Day 1A"):
    two lines on narrow screens instead of an ellipsis. */
