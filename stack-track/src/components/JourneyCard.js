@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import ChipEdge from './ui/ChipEdge';
 import Money from './ui/Money';
 import { summarize } from '../lib/stats';
+import { journeyExpenses } from '../lib/journeys';
 import { formatDayRange, todayString, money } from '../lib/format';
 
 export function journeyStatus(j) {
@@ -26,6 +27,8 @@ export default function JourneyCard({ journey }) {
   const s = summarize(done);
   const status = journeyStatus(journey);
   const committed = events.reduce((sum, e) => sum + (Number(e.buy_in) || 0), 0);
+  // With expenses filled in, the card shows what the trip made after them.
+  const exp = journeyExpenses(journey);
   return (
     <Link to={`/journeys/${journey.id}`} className="journey-card">
       <div className="journey-card-head">
@@ -37,7 +40,9 @@ export default function JourneyCard({ journey }) {
       <div className="journey-foot">
         <span className="muted">{done.length} of {events.length} played</span>
         {done.length > 0 ? (
-          <span><Money value={s.net} sign /> <span className="faint">net</span></span>
+          exp.entered
+            ? <span><Money value={s.net - exp.total} sign /> <span className="faint">trip net</span></span>
+            : <span><Money value={s.net} sign /> <span className="faint">net</span></span>
         ) : (
           <span className="num">{money(committed)} <span className="faint">planned</span></span>
         )}

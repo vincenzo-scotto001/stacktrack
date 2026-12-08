@@ -17,6 +17,7 @@ import {
 import { playingWhen, splitPlaying, placeLabel } from './feed';
 import { milestonesFor, resultSummary } from './milestones';
 import { CHIPS } from '../components/ui/Avatar';
+import { parseExpense, journeyExpenses } from './journeys';
 
 const T = (o) => ({ id: Math.random().toString(36).slice(2), tournament_name: 'Event', location: 'Venue', action_sold: 0, winnings: 0, place: null, ...o });
 
@@ -565,5 +566,39 @@ describe('avatar chips', () => {
     CHIPS.forEach(({ chip, ink }) => {
       expect(contrast(chip, ink)).toBeGreaterThanOrEqual(4.5);
     });
+  });
+});
+
+describe('journey expenses', () => {
+  test('blank stays blank; dollar signs, commas and 0 are understood', () => {
+    expect(parseExpense('')).toEqual({ amount: null, error: null });
+    expect(parseExpense('   ')).toEqual({ amount: null, error: null });
+    expect(parseExpense(null)).toEqual({ amount: null, error: null });
+    expect(parseExpense('0')).toEqual({ amount: 0, error: null });
+    expect(parseExpense('$0')).toEqual({ amount: 0, error: null });
+    expect(parseExpense('0$')).toEqual({ amount: 0, error: null });
+    expect(parseExpense('$1,200')).toEqual({ amount: 1200, error: null });
+    expect(parseExpense('450.555')).toEqual({ amount: 450.56, error: null });
+    expect(parseExpense(386)).toEqual({ amount: 386, error: null });
+  });
+
+  test('negative or not a number is an error', () => {
+    expect(parseExpense('-50').error).toMatch(/can’t be negative/);
+    expect(parseExpense('abc').error).toMatch(/like 250/);
+    expect(parseExpense('12.5.1').error).toMatch(/like 250/);
+    expect(parseExpense('.').error).toMatch(/like 250/);
+  });
+
+  test('blank and free both count as $0, but read differently', () => {
+    const e = journeyExpenses({ expense_travel: '386.00', expense_hotel: 0, expense_food: null, expense_other: undefined });
+    expect(e.items.map((i) => i.state)).toEqual(['paid', 'free', 'blank', 'blank']);
+    expect(e.total).toBe(386);
+    expect(e.entered).toBe(true);
+    const none = journeyExpenses({});
+    expect(none.entered).toBe(false);
+    expect(none.total).toBe(0);
+    const allFree = journeyExpenses({ expense_travel: 0, expense_hotel: 0, expense_food: 0, expense_other: 0 });
+    expect(allFree.entered).toBe(true);
+    expect(allFree.total).toBe(0);
   });
 });
